@@ -1,10 +1,14 @@
-// Folio Kokoro-82M Offline Neural TTS Web Worker
-// Runs 100% locally in the browser using WebGPU (when available) or WASM fallback.
-// Model weights (~90 MB q8 on WASM) are cached automatically after the first download.
+// Folio Dual Offline Neural TTS Web Worker
+// - English: Kokoro-82M (onnx-community/Kokoro-82M-v1.0-ONNX) via kokoro-js
+// - Hindi (Devanagari): Meta MMS TTS Hindi (Xenova/mms-tts-hin) via Transformers.js
+// Models download once and cache automatically in browser CacheStorage.
 
 let tts = null;
 let loadingPromise = null;
 let activeBackend = null;
+
+let hindiPipe = null;
+let hindiLoadingPromise = null;
 
 async function detectDeviceAndDtype() {
   try {
@@ -50,7 +54,7 @@ async function ensureModel() {
   loadingPromise = (async () => {
     const { device, dtype } = await detectDeviceAndDtype();
     activeBackend = `${device} · ${dtype}`;
-    self.postMessage({ type: 'status', status: 'loading', backend: activeBackend, message: `Initializing Kokoro-82M (${device.toUpperCase()})...` });
+    self.postMessage({ type: 'status', engine: 'en', status: 'loading', backend: activeBackend, message: `Initializing Kokoro-82M (${device.toUpperCase()})...` });
 
     const mod = await import('https://cdn.jsdelivr.net/npm/kokoro-js@1.2.1/+esm');
     const { KokoroTTS } = mod;
@@ -61,27 +65,22 @@ async function ensureModel() {
         device,
         progress_callback: (info) => {
           if (info && typeof info.progress === 'number') {
-            self.postMessage({
-              type: 'progress',
-              progress: Math.round(info.progress),
-              file: info.file || ''
-            });
+            self.postMessage({ type: 'progress', engine: 'en', progress: Math.round(info.progress), file: info.file || '' });
           } else if (info && info.status) {
-            self.postMessage({ type: 'status', status: 'loading', backend: activeBackend, message: info.status });
+            self.postMessage({ type: 'status', engine: 'en', status: 'loading', backend: activeBackend, message: info.status });
           }
         }
       });
     } catch (err) {
-      // If WebGPU fails mid-init on an older driver, transparently fall back to WASM q8
       if (device === 'webgpu') {
         activeBackend = 'wasm · q8';
-        self.postMessage({ type: 'status', status: 'loading', backend: activeBackend, message: 'Falling back to WASM (q8)...' });
+        self.postMessage({ type: 'status', engine: 'en', status: 'loading', backend: activeBackend, message: 'Falling back to WASM (q8)...' });
         tts = await KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', {
           dtype: 'q8',
           device: 'wasm',
           progress_callback: (info) => {
             if (info && typeof info.progress === 'number') {
-              self.postMessage({ type: 'progress', progress: Math.round(info.progress), file: info.file || '' });
+              self.postMessage({ type: 'progress', engine: 'en', progress: Math.round(info.progress), file: info.file || '' });
             }
           }
         });
@@ -90,7 +89,7 @@ async function ensureModel() {
       }
     }
 
-    self.postMessage({ type: 'ready', backend: activeBackend });
+    self.postMessage({ type: 'ready', engine: 'en', backend: activeBackend });
     return tts;
   })();
 
@@ -98,7 +97,40 @@ async function ensureModel() {
     return await loadingPromise;
   } catch (err) {
     loadingPromise = null;
-    self.postMessage({ type: 'error', error: err && err.message ? err.message : String(err) });
+    self.postMessage({ type: 'error', engine: 'en', error: err && err.message ? err.message : String(err) });
+    throw err;
+  }
+}
+
+async function ensureHindiModel() {
+  if (hindiPipe) return hindiPipe;
+  if (hindiLoadingPromise) return hindiLoadingPromise;
+
+  hindiLoadingPromise = (async () => {
+    self.postMessage({ type: 'status', engine: 'hi', status: 'loading', message: 'Initializing Hindi MMS-TTS (~38 MB quantized)...' });
+    const mod = await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1/+esm');
+    const { pipeline } = mod;
+
+    hindiPipe = await pipeline('text-to-speech', 'Xenova/mms-tts-hin', {
+      dtype: 'q8',
+      progress_callback: (info) => {
+        if (info && typeof info.progress === 'number') {
+          self.postMessage({ type: 'progress', engine: 'hi', progress: Math.round(info.progress), file: info.file || '' });
+        } else if (info && info.status) {
+          self.postMessage({ type: 'status', engine: 'hi', status: 'loading', message: info.status });
+        }
+      }
+    });
+
+    self.postMessage({ type: 'ready', engine: 'hi', backend: 'MMS-TTS · Hindi' });
+    return hindiPipe;
+  })();
+
+  try {
+    return await hindiLoadingPromise;
+  } catch (err) {
+    hindiLoadingPromise = null;
+    self.postMessage({ type: 'error', engine: 'hi', error: err && err.message ? err.message : String(err) });
     throw err;
   }
 }
@@ -109,23 +141,32 @@ self.addEventListener('message', async (event) => {
     try { await ensureModel(); } catch (e) {}
     return;
   }
+  if (msg.type === 'load_hindi') {
+    try { await ensureHindiModel(); } catch (e) {}
+    return;
+  }
   if (msg.type === 'synthesize') {
-    const { id, text, voice, speed } = msg;
+    const { id, text, voice, speed, lang } = msg;
+    const isHindi = lang === 'hi' || /[\u0900-\u097F]/.test(text || '');
     try {
-      const model = await ensureModel();
-      const result = await model.generate(text, {
-        voice: voice || 'af_heart',
-        speed: Number(speed) || 1.0
-      });
-      let wavBlob;
-      if (typeof result.toBlob === 'function') {
-        wavBlob = result.toBlob();
+      if (isHindi) {
+        const pipe = await ensureHindiModel();
+        const out = await pipe(text);
+        const wavBlob = encodeWav(out.audio, out.sampling_rate || 16000);
+        self.postMessage({ type: 'audio', id, blob: wavBlob, engine: 'hi' });
       } else {
-        wavBlob = encodeWav(result.audio, result.sampling_rate || 24000);
+        const model = await ensureModel();
+        const result = await model.generate(text, {
+          voice: voice || 'af_heart',
+          speed: Number(speed) || 1.0
+        });
+        const wavBlob = typeof result.toBlob === 'function'
+          ? result.toBlob()
+          : encodeWav(result.audio, result.sampling_rate || 24000);
+        self.postMessage({ type: 'audio', id, blob: wavBlob, engine: 'en' });
       }
-      self.postMessage({ type: 'audio', id, blob: wavBlob });
     } catch (err) {
-      self.postMessage({ type: 'error', id, error: err && err.message ? err.message : String(err) });
+      self.postMessage({ type: 'error', id, engine: isHindi ? 'hi' : 'en', error: err && err.message ? err.message : String(err) });
     }
   }
 });

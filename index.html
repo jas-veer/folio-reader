@@ -1210,9 +1210,15 @@ body.ruler-on .ruler-band { display: block; }
           </select>
         </div>
         <textarea class="paste-area" id="impText" placeholder="Paste one or more paragraphs from a book or article here. Folio will automatically turn them into Idea, Quote, and Cloze recall cards..."></textarea>
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
-          <button class="secondary-btn" id="btnCancelImport">Cancel</button>
-          <button class="primary-btn" id="btnGenerateCards">Convert to Reading Cards</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap;">
+          <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-muted);cursor:pointer;">
+            <input type="checkbox" id="chkSkipBoilerplate" checked style="accent-color:var(--accent);width:15px;height:15px;">
+            Skip front/back matter, legal notices &amp; OCR disclaimers
+          </label>
+          <div style="display:flex;gap:8px;">
+            <button class="secondary-btn" id="btnCancelImport">Cancel</button>
+            <button class="primary-btn" id="btnGenerateCards">Convert to Reading Cards</button>
+          </div>
         </div>
       </div>
 
@@ -1328,7 +1334,17 @@ body.ruler-on .ruler-band { display: block; }
               <div class="kokoro-bar" id="kokoroProgressBar"><div id="kokoroProgressFill"></div></div>
               <div style="display:flex;gap:6px;align-items:center;width:100%;">
                 <select class="field-input" id="selKokoroVoice" style="flex:1;min-width:0;"></select>
-                <button class="secondary-btn" id="btnPreviewKokoro" style="padding:8px 11px;" title="Preview neural voice">▶</button>
+                <button class="secondary-btn" id="btnPreviewKokoro" style="padding:8px 11px;" title="Preview English neural voice">▶</button>
+              </div>
+              <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:10px;display:flex;flex-direction:column;gap:7px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:12.5px;font-weight:600;" id="hindiStatusText">Hindi (हिन्दी) · Auto-used for Devanagari (~38 MB)</span>
+                  <div style="display:flex;gap:6px;">
+                    <button class="secondary-btn" id="btnLoadHindi" style="padding:6px 11px;font-size:12px;">Download Hindi Voice</button>
+                    <button class="secondary-btn" id="btnPreviewHindi" style="padding:6px 10px;" title="Preview Hindi voice">▶</button>
+                  </div>
+                </div>
+                <div class="kokoro-bar" id="hindiProgressBar"><div id="hindiProgressFill"></div></div>
               </div>
             </div>
 
@@ -1653,11 +1669,30 @@ body.ruler-on .ruler-band { display: block; }
   let kokoroWorker = null;
   let kokoroReady = false;
   let kokoroLoading = false;
+  let hindiReady = false;
+  let hindiLoading = false;
   let kokoroBackend = '';
   let kokoroReqId = 0;
   let kokoroPending = {};
   let activeAudioEl = null;
   let activeAudioUrl = null;
+
+  function updateHindiUI(text, progressPct) {
+    const st = document.getElementById('hindiStatusText');
+    const bar = document.getElementById('hindiProgressBar');
+    const fill = document.getElementById('hindiProgressFill');
+    const btn = document.getElementById('btnLoadHindi');
+    if (st && text) st.textContent = text;
+    if (typeof progressPct === 'number' && bar && fill) {
+      bar.classList.add('show');
+      fill.style.width = Math.max(2, Math.min(100, progressPct)) + '%';
+    }
+    if (btn) {
+      if (hindiReady) { btn.textContent = 'Ready Offline ✓'; btn.disabled = true; btn.style.opacity = '0.7'; }
+      else if (hindiLoading) { btn.textContent = 'Downloading...'; btn.disabled = true; }
+      else { btn.textContent = 'Download Hindi Voice'; btn.disabled = false; btn.style.opacity = '1'; }
+    }
+  }
 
   function updateKokoroUI(text, progressPct) {
     const st = document.getElementById('kokoroStatusText');
@@ -1681,40 +1716,46 @@ body.ruler-on .ruler-band { display: block; }
     kokoroWorker = new Worker('./kokoro-worker.js', { type: 'module' });
     kokoroWorker.addEventListener('message', (e) => {
       const msg = e.data || {};
+      const isHi = msg.engine === 'hi';
       if (msg.type === 'status') {
-        kokoroLoading = true;
-        updateKokoroUI(msg.message || 'Loading Kokoro-82M...');
+        if (isHi) { hindiLoading = true; updateHindiUI(msg.message || 'Loading Hindi voice...'); }
+        else { kokoroLoading = true; updateKokoroUI(msg.message || 'Loading Kokoro-82M...'); }
       } else if (msg.type === 'progress') {
-        kokoroLoading = true;
-        updateKokoroUI(`Downloading model (${msg.progress}%)...`, msg.progress);
+        if (isHi) { hindiLoading = true; updateHindiUI(`Downloading Hindi voice (${msg.progress}%)...`, msg.progress); }
+        else { kokoroLoading = true; updateKokoroUI(`Downloading model (${msg.progress}%)...`, msg.progress); }
       } else if (msg.type === 'ready') {
-        kokoroReady = true;
-        kokoroLoading = false;
-        kokoroBackend = msg.backend || '';
-        updateKokoroUI(`Kokoro-82M ready offline (${kokoroBackend})`, 100);
-        showToast('Kokoro neural voice ready offline!');
+        if (isHi) {
+          hindiReady = true; hindiLoading = false;
+          updateHindiUI('Hindi MMS-TTS ready offline ✓', 100);
+          showToast('Hindi neural voice ready offline!');
+        } else {
+          kokoroReady = true; kokoroLoading = false;
+          kokoroBackend = msg.backend || '';
+          updateKokoroUI(`Kokoro-82M ready offline (${kokoroBackend})`, 100);
+          showToast('Kokoro neural voice ready offline!');
+        }
       } else if (msg.type === 'audio' && msg.id != null) {
         const p = kokoroPending[msg.id];
         if (p) { delete kokoroPending[msg.id]; p.resolve(msg.blob); }
       } else if (msg.type === 'error') {
-        kokoroLoading = false;
+        if (isHi) { hindiLoading = false; updateHindiUI('Hindi load failed: ' + (msg.error || 'retry online once')); }
+        else { kokoroLoading = false; updateKokoroUI('Load failed: ' + (msg.error || 'Check connection for first download')); }
         if (msg.id != null && kokoroPending[msg.id]) {
           kokoroPending[msg.id].reject(new Error(msg.error));
           delete kokoroPending[msg.id];
         }
-        updateKokoroUI('Load failed: ' + (msg.error || 'Check connection for first download'));
-        showToast('Kokoro error: ' + (msg.error || 'failed'));
+        showToast('Voice error: ' + (msg.error || 'failed'));
       }
     });
     return kokoroWorker;
   }
 
-  function synthesizeWithKokoro(text, voice, speed) {
+  function synthesizeWithKokoro(text, voice, speed, lang) {
     const worker = ensureKokoroWorker();
     const id = ++kokoroReqId;
     return new Promise((resolve, reject) => {
       kokoroPending[id] = { resolve, reject };
-      worker.postMessage({ type: 'synthesize', id, text, voice, speed });
+      worker.postMessage({ type: 'synthesize', id, text, voice, speed, lang: lang || (/[\u0900-\u097F]/.test(text || '') ? 'hi' : 'en') });
     });
   }
 
@@ -1904,6 +1945,7 @@ body.ruler-on .ruler-band { display: block; }
           if (mySession !== ttsSessionId) return;
           activeAudioUrl = URL.createObjectURL(blob);
           const audio = new Audio(activeAudioUrl);
+          if (/[\u0900-\u097F]/.test(segs[i].text || '')) audio.playbackRate = baseRate;
           activeAudioEl = audio;
           audio.onended = () => {
             if (mySession !== ttsSessionId) return;
@@ -2390,7 +2432,10 @@ body.ruler-on .ruler-band { display: block; }
     const td = new TextDecoder();
     const parts = [];
 
-    for (let i = 0; i < cdCount && parts.length < 18; i++) {
+    const skipBoiler = document.getElementById('chkSkipBoilerplate')?.checked !== false;
+    const SKIP_FILE_RE = /(nav|toc|cover|titlepage|title[-_ ]?page|halftitle|half[-_ ]?title|copyright|colophon|legal|license|front[-_ ]?matter|back[-_ ]?matter|dedication|acknowl|about[-_ ]?(the[-_ ]?)?author|appendix|glossary|bibliograph|index|endnotes|footnotes|adcard|also[-_ ]?by|praise|blurb|gutenberg|archive|notice)/i;
+
+    for (let i = 0; i < cdCount && parts.length < 30; i++) {
       if (dv.getUint32(cdOffset, true) !== 0x02014b50) break;
       const method = dv.getUint16(cdOffset + 10, true);
       const compSize = dv.getUint32(cdOffset + 20, true);
@@ -2401,7 +2446,8 @@ body.ruler-on .ruler-band { display: block; }
       const name = td.decode(buf.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
       cdOffset += 46 + nameLen + extraLen + commentLen;
 
-      if (!/\.(xhtml|html|htm)$/i.test(name) || /nav|toc/i.test(name)) continue;
+      if (!/\.(xhtml|html|htm)$/i.test(name)) continue;
+      if (skipBoiler && SKIP_FILE_RE.test(name)) continue;
       if (dv.getUint32(localOffset, true) !== 0x04034b50) continue;
       const lNameLen = dv.getUint16(localOffset + 26, true);
       const lExtraLen = dv.getUint16(localOffset + 28, true);
@@ -2424,14 +2470,63 @@ body.ruler-on .ruler-band { display: block; }
       const doc = new DOMParser().parseFromString(html, 'text/html');
       doc.querySelectorAll('script, style, nav').forEach(n => n.remove());
       const txt = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim();
-      if (txt.length > 140) parts.push(txt);
+      const minLen = skipBoiler ? 280 : 140;
+      if (txt.length > minLen && !(skipBoiler && isBoilerplateParagraph(txt))) parts.push(txt);
     }
     return parts.join('\n\n');
   }
 
+  function isBoilerplateParagraph(p) {
+    const t = String(p || '').trim();
+    if (!t) return true;
+    const lower = t.toLowerCase();
+    const strongPatterns = [
+      'internet archive',
+      'produced in epub format',
+      'scanned and converted to epub',
+      'optical character recognition',
+      'weird characters, non-words',
+      'incorrect guesses at structure',
+      'project gutenberg',
+      'all rights reserved',
+      'no part of this book',
+      'no part of this publication',
+      'reproduced, stored in a retrieval system',
+      'transmitted in any form or by any means',
+      'prior written permission',
+      'permission in writing',
+      'library of congress cataloging',
+      'cataloging-in-publication',
+      'first published in',
+      'published by ',
+      'printed in ',
+      'typeset by',
+      'cover design by',
+      'book design by',
+      'visit our website',
+      'isbn ',
+      'isbn:',
+      'copyright ©',
+      'all characters appearing in this work',
+      'table of contents'
+    ];
+    if (strongPatterns.some(pat => lower.includes(pat))) return true;
+    if (/©\s*\d{4}/.test(t) && t.length < 400) return true;
+    if (/^\s*(acknowledgm?ents|dedication|contents|about the author|also by|bibliography|glossary|index)\b/i.test(t) && t.length < 500) return true;
+    // Drop pure URL / email / legal footer stubs
+    if (/https?:\/\/|www\./i.test(t) && t.length < 280) return true;
+    // Drop chapters/lines packed with TOC page numbers or dots
+    if ((t.match(/\.{4,}/g) || []).length >= 2) return true;
+    return false;
+  }
+
   function chunkTextIntoCards(bookId, rawText, maxChars) {
+    const skipBoiler = document.getElementById('chkSkipBoilerplate')?.checked !== false;
     const clean = rawText.replace(/\r/g, '').trim();
-    const paras = clean.split(/\n{2,}/).map(p => p.replace(/\s+/g, ' ').trim()).filter(p => p.length > 45);
+    let paras = clean.split(/\n{2,}/).map(p => p.replace(/\s+/g, ' ').trim()).filter(p => p.length > 45);
+    if (skipBoiler) {
+      paras = paras.filter(p => !isBoilerplateParagraph(p));
+    }
     const chunks = [];
     let buf = '';
     paras.forEach(p => {
@@ -2896,6 +2991,24 @@ body.ruler-on .ruler-band { display: block; }
     kokoroLoading = true;
     updateKokoroUI('Starting Kokoro-82M download (~90 MB)...', 5);
     ensureKokoroWorker().postMessage({ type: 'load' });
+  });
+  document.getElementById('btnLoadHindi').addEventListener('click', () => {
+    hindiLoading = true;
+    updateHindiUI('Starting Hindi voice download (~38 MB)...', 5);
+    ensureKokoroWorker().postMessage({ type: 'load_hindi' });
+  });
+  document.getElementById('btnPreviewHindi').addEventListener('click', async () => {
+    stopSpeech();
+    try {
+      showToast('Generating Hindi neural sample...');
+      const blob = await synthesizeWithKokoro('नमस्ते। हर स्पष्ट विचार को समझने के लिए थोड़ा समय दें।', 'af_heart', 1.0, 'hi');
+      activeAudioUrl = URL.createObjectURL(blob);
+      activeAudioEl = new Audio(activeAudioUrl);
+      activeAudioEl.playbackRate = Number(state.settings.ttsRate) || 0.95;
+      activeAudioEl.play();
+    } catch (err) {
+      showToast('Hindi preview failed: ' + err.message);
+    }
   });
   document.getElementById('btnPreviewKokoro').addEventListener('click', async () => {
     stopSpeech();
