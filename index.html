@@ -1,0 +1,2925 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Folio — Offline Book-Card Reader</title>
+<meta name="theme-color" content="#2F5D50">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root {
+  --bg: #F6F3ED;
+  --surface: #FFFDF9;
+  --surface-alt: #EFEAE1;
+  --border: rgba(31, 29, 26, 0.11);
+  --text: #1F1D1A;
+  --text-muted: #655F56;
+  --accent: #2F5D50;
+  --accent-soft: rgba(47, 93, 80, 0.12);
+  --good: #2A6F4E;
+  --warn: #B26A1E;
+  --bad: #A63A3A;
+  --easy: #2D5C8A;
+  --shadow: 0 18px 45px -20px rgba(31, 29, 26, 0.18), 0 2px 6px rgba(31, 29, 26, 0.05);
+  --card-font: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
+  --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --card-size: 19px;
+  --card-lh: 1.56;
+  --radius: 22px;
+}
+
+html[data-theme="sepia"] {
+  --bg: #ECE1C6;
+  --surface: #F7F0DC;
+  --surface-alt: #E5D6B4;
+  --border: rgba(51, 41, 30, 0.14);
+  --text: #33291E;
+  --text-muted: #6F5E48;
+  --accent: #7A4B2A;
+  --accent-soft: rgba(122, 75, 42, 0.13);
+  --shadow: 0 18px 42px -20px rgba(51, 41, 30, 0.22), 0 2px 6px rgba(51, 41, 30, 0.06);
+}
+
+html[data-theme="slate"] {
+  --bg: #171D22;
+  --surface: #202830;
+  --surface-alt: #28323B;
+  --border: rgba(228, 232, 236, 0.12);
+  --text: #E4E8EC;
+  --text-muted: #9BA7B4;
+  --accent: #78B6A3;
+  --accent-soft: rgba(120, 182, 163, 0.16);
+  --good: #6EC294;
+  --warn: #E2A85D;
+  --bad: #E07A7A;
+  --easy: #7CB2E8;
+  --shadow: 0 22px 50px -20px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+html[data-theme="night"] {
+  --bg: #111214;
+  --surface: #1A1B1F;
+  --surface-alt: #23252A;
+  --border: rgba(220, 217, 208, 0.11);
+  --text: #DCD9D0;
+  --text-muted: #918E85;
+  --accent: #C79A6B;
+  --accent-soft: rgba(199, 154, 107, 0.16);
+  --good: #72BC96;
+  --warn: #DFAC66;
+  --bad: #DE7B7B;
+  --easy: #81B3E6;
+  --shadow: 0 24px 52px -18px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+html[data-font="sans"] { --card-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+html[data-font="wide"] { --card-font: Verdana, "Trebuchet MS", system-ui, sans-serif; }
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  font-family: var(--ui-font);
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+  transition: background 0.22s ease, color 0.22s ease;
+}
+
+button, input, textarea, select {
+  font-family: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+/* App Shell */
+.app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar {
+  display: none;
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 16px 16px 96px;
+}
+
+/* Top bar (mobile & tablet) */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.icon-btn:hover { background: var(--surface-alt); }
+.icon-btn:active { transform: scale(0.95); }
+.icon-btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+
+.pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.pill-badge.accent {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: transparent;
+}
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--good);
+  display: inline-block;
+}
+
+/* Desktop Left Rail */
+@media (min-width: 960px) {
+  .app { flex-direction: row; }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    width: 232px;
+    flex-shrink: 0;
+    padding: 24px 16px;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    justify-content: space-between;
+  }
+  .sidebar .brand { padding: 0 8px; margin-bottom: 24px; }
+  .side-nav { display: flex; flex-direction: column; gap: 4px; }
+  .side-nav button {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    font-size: 14.5px;
+    font-weight: 550;
+    color: var(--text-muted);
+    text-align: left;
+    transition: background 0.15s, color 0.15s;
+  }
+  .side-nav button:hover { background: var(--surface-alt); color: var(--text); }
+  .side-nav button.active { background: var(--accent-soft); color: var(--accent); font-weight: 650; }
+  .main { padding: 26px 32px 44px; }
+  .topbar .brand { display: none; }
+  .topbar { justify-content: flex-end; margin-bottom: 6px; }
+  .bottom-nav { display: none !important; }
+  .sidebar-footer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+  .kbd-row { display: flex; justify-content: space-between; align-items: center; }
+  kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+}
+
+/* Mobile Bottom Nav */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+}
+.bottom-nav button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 7px 4px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 550;
+  color: var(--text-muted);
+  min-height: 48px;
+  justify-content: center;
+}
+.bottom-nav button.active { color: var(--accent); background: var(--accent-soft); }
+
+/* Views */
+.view { display: none; }
+.view.active { display: block; animation: fadeIn 0.18s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+/* Today Header */
+.today-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.greeting h1 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.greeting p {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.goal-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ring-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 6px 12px 6px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* Filter chips */
+.chip-row {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 16px;
+  scrollbar-width: none;
+}
+.chip-row::-webkit-scrollbar { display: none; }
+.chip {
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 550;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.chip:hover { color: var(--text); border-color: var(--text-muted); }
+.chip.active { background: var(--text); color: var(--surface); border-color: var(--text); }
+
+/* 2-Column Reader Grid */
+.reader-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: start;
+}
+@media (min-width: 900px) {
+  .reader-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.85fr);
+    gap: 24px;
+  }
+}
+
+/* Card Stack */
+.stack-wrap {
+  position: relative;
+}
+.progress-track {
+  height: 4px;
+  background: var(--surface-alt);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+  transition: width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.card-stage {
+  position: relative;
+  min-height: 410px;
+  touch-action: pan-y;
+}
+.reading-card {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 410px;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  user-select: text;
+}
+.reading-card.dragging { transition: none; cursor: grabbing; }
+.reading-card.exit-left { transform: translateX(-110%) rotate(-6deg); opacity: 0; }
+.reading-card.exit-right { transform: translateX(110%) rotate(6deg); opacity: 0; }
+
+.card-accent-bar {
+  height: 6px;
+  width: 100%;
+  background: var(--accent);
+}
+.card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 18px 24px 0;
+}
+.card-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.card-meta-right {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.card-body {
+  padding: 20px 24px 22px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 62ch;
+}
+.card-title {
+  font-family: var(--card-font);
+  font-size: calc(var(--card-size) + 4px);
+  line-height: 1.24;
+  letter-spacing: -0.015em;
+  margin: 0 0 14px;
+  font-weight: 700;
+}
+.card-prose {
+  font-family: var(--card-font);
+  font-size: var(--card-size);
+  line-height: var(--card-lh);
+  margin: 0;
+  text-align: left;
+}
+.card-bullets {
+  margin: 14px 0 0;
+  padding-left: 20px;
+  font-family: var(--card-font);
+  font-size: calc(var(--card-size) - 1px);
+  line-height: var(--card-lh);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card-quote {
+  font-family: var(--card-font);
+  font-size: calc(var(--card-size) + 2px);
+  line-height: 1.5;
+  margin: 0;
+  padding-left: 18px;
+  border-left: 3px solid var(--accent);
+  font-style: italic;
+}
+.quote-hl {
+  background: var(--accent-soft);
+  border-radius: 5px;
+  padding: 1px 4px;
+  font-style: normal;
+  font-weight: 600;
+}
+.tts-seg {
+  border-radius: 6px;
+  transition: background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+  padding: 1px 0;
+}
+.tts-seg.tts-active {
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  color: var(--text);
+}
+.tts-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tts-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+}
+.tts-wave i {
+  display: block;
+  width: 2px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: wavePulse 0.9s ease-in-out infinite;
+}
+.tts-wave i:nth-child(2) { animation-delay: 0.15s; height: 11px; }
+.tts-wave i:nth-child(3) { animation-delay: 0.3s; height: 8px; }
+@keyframes wavePulse { 0%, 100% { transform: scaleY(0.5); } 50% { transform: scaleY(1.1); } }
+.voice-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+}
+.kokoro-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 12px;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kokoro-bar {
+  height: 6px;
+  background: var(--surface-alt);
+  border-radius: 999px;
+  overflow: hidden;
+  display: none;
+}
+.kokoro-bar.show { display: block; }
+.kokoro-bar > div {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+.engine-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--surface-alt);
+  padding: 4px;
+  border-radius: 11px;
+}
+.engine-tabs button {
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.engine-tabs button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+}
+
+/* Cloze Blanks */
+.cloze-blank {
+  display: inline-block;
+  min-width: 72px;
+  padding: 1px 10px;
+  margin: 0 2px;
+  border-radius: 7px;
+  background: var(--accent-soft);
+  border: 1.5px dashed var(--accent);
+  color: transparent;
+  cursor: pointer;
+  font-weight: 600;
+  transition: all 0.18s ease;
+  user-select: none;
+  vertical-align: baseline;
+}
+.cloze-blank::after {
+  content: "tap";
+  font-family: var(--ui-font);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+  margin-left: -100%;
+  display: inline-block;
+  width: 100%;
+  text-align: center;
+}
+.cloze-blank.revealed {
+  color: var(--text);
+  border-style: solid;
+  background: var(--accent-soft);
+  padding: 1px 7px;
+}
+.cloze-blank.revealed::after { content: none; }
+
+/* Interactive Hot Take & Scenario */
+.choice-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 20px;
+}
+.choice-grid.vertical { grid-template-columns: 1fr; }
+.choice-btn {
+  padding: 13px 16px;
+  border-radius: 13px;
+  background: var(--surface-alt);
+  border: 1.5px solid var(--border);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  transition: all 0.15s ease;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.choice-btn:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+.choice-btn.correct { background: rgba(42, 111, 78, 0.14); border-color: var(--good); color: var(--good); }
+.choice-btn.incorrect { background: rgba(166, 58, 58, 0.12); border-color: var(--bad); color: var(--bad); }
+.choice-btn.dimmed { opacity: 0.55; }
+.verdict-box {
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: var(--surface-alt);
+  border-left: 3px solid var(--accent);
+  font-size: 14px;
+  line-height: 1.5;
+  animation: fadeIn 0.2s ease;
+}
+
+.card-foot {
+  padding: 12px 20px 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.book-ref {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+  min-width: 0;
+}
+.book-dot {
+  width: 10px;
+  height: 22px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+.book-ref-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.book-ref strong { color: var(--text); font-weight: 600; }
+
+.card-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Reading Ruler overlay */
+.ruler-band {
+  display: none;
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 76px;
+  pointer-events: none;
+  background: rgba(199, 154, 107, 0.13);
+  border-top: 1px solid rgba(199, 154, 107, 0.32);
+  border-bottom: 1px solid rgba(199, 154, 107, 0.32);
+  z-index: 3;
+  transition: top 0.06s linear;
+}
+body.ruler-on .ruler-band { display: block; }
+
+/* SRS Rating Bar */
+.srs-bar {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.srs-btn {
+  padding: 10px 6px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease;
+}
+.srs-btn:hover { transform: translateY(-1px); background: var(--surface-alt); }
+.srs-btn:active { transform: scale(0.96); }
+.srs-btn .lbl { font-size: 13px; font-weight: 700; }
+.srs-btn .ivl { font-size: 11px; color: var(--text-muted); }
+.srs-btn[data-q="1"] .lbl { color: var(--bad); }
+.srs-btn[data-q="2"] .lbl { color: var(--warn); }
+.srs-btn[data-q="3"] .lbl { color: var(--good); }
+.srs-btn[data-q="4"] .lbl { color: var(--easy); }
+
+.nav-controls {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.text-btn {
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.text-btn:hover { background: var(--surface-alt); color: var(--text); }
+.text-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* Right Inspector Panel */
+.inspector {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.inspector h3 {
+  margin: 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.context-box {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 13px 14px;
+  font-family: var(--card-font);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text);
+}
+.context-source {
+  margin-top: 8px;
+  font-family: var(--ui-font);
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.note-area {
+  width: 100%;
+  min-height: 82px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  resize: vertical;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.note-area:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.stash-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.stash-toggle {
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+.stash-toggle.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Empty / Done State */
+.done-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 46px 28px;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+.done-card h2 { margin: 12px 0 6px; font-size: 22px; }
+.done-card p { margin: 0 0 20px; color: var(--text-muted); font-size: 14.5px; }
+.primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 650;
+  transition: transform 0.12s, opacity 0.15s;
+}
+.primary-btn:hover { opacity: 0.92; }
+.primary-btn:active { transform: scale(0.97); }
+.secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 15px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.secondary-btn:hover { border-color: var(--text-muted); }
+
+/* Library View */
+.section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.section-head h1 { margin: 0; font-size: 24px; letter-spacing: -0.025em; }
+.section-head p { margin: 3px 0 0; font-size: 13.5px; color: var(--text-muted); }
+
+.search-box {
+  position: relative;
+  margin-bottom: 18px;
+}
+.search-box input {
+  width: 100%;
+  padding: 11px 14px 11px 40px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 14px;
+}
+.search-box input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+.search-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.import-panel {
+  background: var(--surface);
+  border: 1.5px dashed var(--border);
+  border-radius: 20px;
+  padding: 20px;
+  margin-bottom: 22px;
+}
+.import-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+.import-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+@media (min-width: 720px) { .import-grid { grid-template-columns: 1fr 1fr 160px; } }
+.field-input {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 13.5px;
+}
+.paste-area {
+  width: 100%;
+  min-height: 92px;
+  margin-top: 10px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  font-size: 13.5px;
+  resize: vertical;
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 16px;
+}
+.book-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: transform 0.14s ease, border-color 0.15s ease;
+}
+.book-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+.book-top { display: flex; gap: 14px; align-items: flex-start; }
+.book-cover {
+  width: 56px;
+  height: 78px;
+  border-radius: 8px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-family: var(--card-font);
+  font-size: 20px;
+  font-weight: 700;
+  box-shadow: 0 8px 18px -8px rgba(0, 0, 0, 0.35);
+}
+.book-info h3 { margin: 0 0 3px; font-size: 16px; line-height: 1.25; }
+.book-info .author { font-size: 12.5px; color: var(--text-muted); }
+.book-stats {
+  display: flex;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+.book-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+.book-actions button { flex: 1; }
+
+/* Stashes & Mini Cards */
+.mini-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 14px;
+}
+.mini-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mini-card h4 { margin: 0; font-family: var(--card-font); font-size: 15.5px; line-height: 1.3; }
+.mini-card p { margin: 0; font-size: 13px; color: var(--text-muted); line-height: 1.45; }
+
+/* Profile / Settings */
+.settings-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+@media (min-width: 820px) { .settings-grid { grid-template-columns: 1.1fr 0.9fr; } }
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 20px;
+}
+.panel h2 { margin: 0 0 14px; font-size: 16px; }
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+.theme-swatch {
+  padding: 12px;
+  border-radius: 13px;
+  border: 2px solid var(--border);
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.theme-swatch.active { border-color: var(--accent); }
+.swatch-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid rgba(128,128,128,0.3);
+  flex-shrink: 0;
+}
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+.setting-row:first-of-type { border-top: none; padding-top: 0; }
+.setting-label strong { display: block; font-size: 13.5px; }
+.setting-label span { font-size: 12px; color: var(--text-muted); }
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.stat-tile {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  text-align: center;
+}
+.stat-tile .num { font-size: 24px; font-weight: 750; letter-spacing: -0.02em; }
+.stat-tile .cap { font-size: 11.5px; color: var(--text-muted); margin-top: 2px; }
+
+/* Modal & Toast */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: none;
+  place-items: center;
+  z-index: 60;
+  padding: 16px;
+}
+.modal-backdrop.open { display: grid; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  max-width: 440px;
+  width: 100%;
+  padding: 22px;
+  box-shadow: var(--shadow);
+}
+.modal h3 { margin: 0 0 8px; font-size: 18px; }
+.modal p { margin: 0 0 18px; font-size: 14px; color: var(--text-muted); line-height: 1.5; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+.toast {
+  position: fixed;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%) translateY(16px);
+  background: var(--text);
+  color: var(--surface);
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+  z-index: 70;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+@media (min-width: 960px) { .toast { bottom: 26px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Desktop Sidebar -->
+  <aside class="sidebar">
+    <div>
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </div>
+        <span>Folio</span>
+      </div>
+      <nav class="side-nav" id="sideNav">
+        <button data-tab="today" class="active">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/></svg>
+          Today
+        </button>
+        <button data-tab="library">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+          Library
+        </button>
+        <button data-tab="stashes">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+          Stashes
+        </button>
+        <button data-tab="profile">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings & Stats
+        </button>
+      </nav>
+    </div>
+    <div class="sidebar-footer">
+      <div style="display:flex;align-items:center;gap:6px;font-weight:600;color:var(--text);">
+        <span class="dot"></span> 100% Offline Mode
+      </div>
+      <div class="kbd-row"><span>Next / Prev card</span><span><kbd>←</kbd> <kbd>→</kbd></span></div>
+      <div class="kbd-row"><span>Reveal / flip</span><kbd>Space</kbd></div>
+      <div class="kbd-row"><span>Rate Good / Easy</span><span><kbd>3</kbd> <kbd>4</kbd></span></div>
+      <div class="kbd-row"><span>Read aloud</span><kbd>R</kbd></div>
+      <div class="kbd-row"><span>Undo swipe</span><kbd>U</kbd></div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main">
+    <div class="topbar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        </div>
+        <span>Folio</span>
+      </div>
+      <div class="top-actions">
+        <span class="pill-badge" title="Works with zero internet connection"><span class="dot"></span> Offline</span>
+        <button class="icon-btn" id="btnRulerTop" title="Toggle Reading Ruler">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 8v3M12 8v4M17 8v3"/></svg>
+        </button>
+        <button class="icon-btn" id="btnThemeCycle" title="Switch Reading Theme">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- TODAY VIEW -->
+    <section class="view active" id="view-today">
+      <div class="today-header">
+        <div class="greeting">
+          <h1>Daily Reading Deck</h1>
+          <p id="todaySubtitle">Bite-sized cards ready for offline review.</p>
+        </div>
+        <div class="goal-strip">
+          <div class="ring-wrap" id="goalRingWrap"></div>
+          <span class="pill-badge accent" id="streakBadge"></span>
+        </div>
+      </div>
+
+      <div class="chip-row" id="todayFilters"></div>
+
+      <div class="reader-grid">
+        <div class="stack-wrap">
+          <div class="progress-track"><div class="progress-fill" id="deckProgress"></div></div>
+          <div id="cardStageWrap"></div>
+          <div id="srsBarWrap"></div>
+          <div class="nav-controls" id="navControls">
+            <button class="text-btn" id="btnPrev">← Previous</button>
+            <span id="deckCounter">0 / 0</span>
+            <div style="display:flex;gap:4px;">
+              <button class="text-btn" id="btnUndo" disabled>↶ Undo</button>
+              <button class="text-btn" id="btnNext">Next →</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="inspector" id="inspectorPanel"></aside>
+      </div>
+    </section>
+
+    <!-- LIBRARY VIEW -->
+    <section class="view" id="view-library">
+      <div class="section-head">
+        <div>
+          <h1>Your Library</h1>
+          <p>Import EPUB, Markdown, or text excerpts—Folio chunks them into cards right in your browser.</p>
+        </div>
+        <button class="primary-btn" id="btnToggleImporter">+ Add Book / Excerpt</button>
+      </div>
+
+      <div class="import-panel" id="importPanel" style="display:none;">
+        <div class="import-row">
+          <label class="secondary-btn" style="cursor:pointer;">
+            Upload .epub / .txt / .md
+            <input type="file" id="fileUploadInput" accept=".epub,.txt,.md,.html,.htm" style="display:none;">
+          </label>
+          <span style="font-size:12.5px;color:var(--text-muted);" id="uploadStatus">Or paste a chapter below. (PDF binary parsing joins in Phase 2.)</span>
+        </div>
+        <div class="import-grid">
+          <input class="field-input" id="impTitle" placeholder="Book title (e.g., Meditations)">
+          <input class="field-input" id="impAuthor" placeholder="Author (optional)">
+          <select class="field-input" id="impChunkSize">
+            <option value="260">Short cards (~45 words)</option>
+            <option value="420" selected>Balanced (~70 words)</option>
+            <option value="650">Deep (~110 words)</option>
+          </select>
+        </div>
+        <textarea class="paste-area" id="impText" placeholder="Paste one or more paragraphs from a book or article here. Folio will automatically turn them into Idea, Quote, and Cloze recall cards..."></textarea>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;">
+          <button class="secondary-btn" id="btnCancelImport">Cancel</button>
+          <button class="primary-btn" id="btnGenerateCards">Convert to Reading Cards</button>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input id="librarySearch" placeholder="Search books, authors, or card text...">
+      </div>
+
+      <div class="book-grid" id="bookGrid"></div>
+    </section>
+
+    <!-- STASHES VIEW -->
+    <section class="view" id="view-stashes">
+      <div class="section-head">
+        <div>
+          <h1>Stashes</h1>
+          <p>Curate your favorite insights and share portable JSON packs with friends offline.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="secondary-btn" id="btnImportJsonTrigger">Import JSON</button>
+          <input type="file" id="jsonImportInput" accept=".json" style="display:none;">
+          <button class="primary-btn" id="btnExportJson">Export Pack (.json)</button>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+        <input class="field-input" id="newStashName" placeholder="New stash name (e.g., Leadership)" style="max-width:260px;">
+        <button class="secondary-btn" id="btnCreateStash">+ Create Stash</button>
+      </div>
+
+      <div class="chip-row" id="stashFilters"></div>
+      <div class="mini-card-grid" id="stashCardsGrid"></div>
+    </section>
+
+    <!-- PROFILE / SETTINGS VIEW -->
+    <section class="view" id="view-profile">
+      <div class="section-head">
+        <div>
+          <h1>Settings & Stats</h1>
+          <p>Tune eye comfort, reading measure, and daily goals—all saved locally on this device.</p>
+        </div>
+      </div>
+
+      <div class="settings-grid">
+        <div class="panel">
+          <h2>Reading Comfort & Themes</h2>
+          <div class="theme-grid" id="themeGrid"></div>
+
+          <div class="setting-row" style="margin-top:14px;">
+            <div class="setting-label">
+              <strong>Card Typeface</strong>
+              <span>Editorial serif, clean sans, or wide-legible</span>
+            </div>
+            <select class="field-input" id="selFont" style="width:155px;">
+              <option value="serif">Editorial Serif</option>
+              <option value="sans">Clean Sans</option>
+              <option value="wide">Wide Legible</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Text Size</strong>
+              <span id="fontSizeVal">19px</span>
+            </div>
+            <input type="range" id="rangeFontSize" min="15" max="24" step="1" value="19" style="width:140px;accent-color:var(--accent);">
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Daily Card Goal</strong>
+              <span>Gentle pace target on Today view</span>
+            </div>
+            <select class="field-input" id="selGoal" style="width:120px;">
+              <option value="5">5 cards</option>
+              <option value="10">10 cards</option>
+              <option value="15">15 cards</option>
+              <option value="25">25 cards</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Reading Ruler</strong>
+              <span>Soft highlight band that follows your cursor</span>
+            </div>
+            <button class="secondary-btn" id="btnToggleRulerSetting">Off</button>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Show Streak Counter</strong>
+              <span>Turn off anytime if streaks feel distracting</span>
+            </div>
+            <button class="secondary-btn" id="btnToggleStreak">On</button>
+          </div>
+
+          <div class="setting-row" style="flex-direction:column;align-items:stretch;gap:8px;">
+            <div class="setting-label">
+              <strong>Speech Engine</strong>
+              <span>Use built-in Kokoro-82M neural voice (recommended) or browser fallback</span>
+            </div>
+            <div class="engine-tabs" id="engineTabs">
+              <button data-eng="kokoro">★ Neural (Kokoro-82M)</button>
+              <button data-eng="system">System Browser</button>
+            </div>
+
+            <div class="kokoro-box" id="kokoroPanel">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span style="font-size:12.5px;font-weight:600;" id="kokoroStatusText">Not downloaded yet (~90 MB once, cached offline)</span>
+                <button class="primary-btn" id="btnLoadKokoro" style="padding:7px 12px;font-size:12.5px;">Download Voice Model</button>
+              </div>
+              <div class="kokoro-bar" id="kokoroProgressBar"><div id="kokoroProgressFill"></div></div>
+              <div style="display:flex;gap:6px;align-items:center;width:100%;">
+                <select class="field-input" id="selKokoroVoice" style="flex:1;min-width:0;"></select>
+                <button class="secondary-btn" id="btnPreviewKokoro" style="padding:8px 11px;" title="Preview neural voice">▶</button>
+              </div>
+            </div>
+
+            <div id="systemVoiceBox" style="display:none;flex-direction:column;gap:6px;">
+              <span id="voiceQualityHint" style="font-size:12px;color:var(--text-muted);">Auto-picks Natural or Enhanced voices first</span>
+              <div style="display:flex;gap:6px;align-items:center;width:100%;">
+                <select class="field-input" id="selVoice" style="flex:1;min-width:0;"></select>
+                <button class="secondary-btn" id="btnRefreshVoices" style="padding:8px 10px;" title="Reload system voices">↻</button>
+                <button class="secondary-btn" id="btnPreviewVoice" style="padding:8px 11px;" title="Test selected voice">▶</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Sentence Pause</strong>
+              <span>Natural breathing gap between sentences</span>
+            </div>
+            <select class="field-input" id="selTtsPause" style="width:155px;flex-shrink:0;">
+              <option value="180">Tight (180ms)</option>
+              <option value="320">Natural (320ms)</option>
+              <option value="480">Calm (480ms)</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong>Read-Aloud Speed</strong>
+              <span>Used by local speech synthesis</span>
+            </div>
+            <select class="field-input" id="selTtsRate" style="width:110px;">
+              <option value="0.85">0.85×</option>
+              <option value="0.95">0.95×</option>
+              <option value="1">1.0×</option>
+              <option value="1.15">1.15×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Retention Snapshot</h2>
+          <div class="stat-row" id="statTiles"></div>
+          <h3 style="margin:6px 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);">7-Day Review Rhythm</h3>
+          <div id="activityChart"></div>
+
+          <div class="setting-row" style="margin-top:16px;">
+            <div class="setting-label">
+              <strong>Reset Local Data</strong>
+              <span>Restore the 3 starter books and clear progress</span>
+            </div>
+            <button class="secondary-btn" id="btnResetModal" style="color:var(--bad);">Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="bottom-nav" id="bottomNav">
+    <button data-tab="today" class="active">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6"/></svg>
+      Today
+    </button>
+    <button data-tab="library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      Library
+    </button>
+    <button data-tab="stashes">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+      Stashes
+    </button>
+    <button data-tab="profile">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2"/></svg>
+      Settings
+    </button>
+  </nav>
+</div>
+
+<!-- In-page Modal -->
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h3 id="modalTitle">Reset library?</h3>
+    <p id="modalDesc">This restores the three starter books and clears local review history, notes, and custom stashes.</p>
+    <div class="modal-actions">
+      <button class="secondary-btn" id="modalCancel">Cancel</button>
+      <button class="primary-btn" id="modalConfirm" style="background:var(--bad);">Reset Data</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  const STORAGE_KEY = 'folio_reader_state_v1';
+  const THEMES = [
+    { id: 'paper', name: 'Crisp Paper', bg: '#F6F3ED', fg: '#1F1D1A', accent: '#2F5D50' },
+    { id: 'sepia', name: 'Warm Sepia', bg: '#ECE1C6', fg: '#33291E', accent: '#7A4B2A' },
+    { id: 'slate', name: 'Soft Slate', bg: '#171D22', fg: '#E4E8EC', accent: '#78B6A3' },
+    { id: 'night', name: 'Dimmed Night', bg: '#111214', fg: '#DCD9D0', accent: '#C79A6B' }
+  ];
+
+  const TYPE_META = {
+    idea: { label: 'Key Idea', bg: 'rgba(47,93,80,0.14)', color: '#2F5D50' },
+    quote: { label: 'Underlined', bg: 'rgba(178,106,30,0.15)', color: '#B26A1E' },
+    cloze: { label: 'Cloze Recall', bg: 'rgba(45,92,138,0.15)', color: '#2D5C8A' },
+    hottake: { label: 'Hot Take', bg: 'rgba(166,58,58,0.13)', color: '#A63A3A' },
+    scenario: { label: 'Your Move', bg: 'rgba(107,76,154,0.14)', color: '#6B4C9A' }
+  };
+
+  function todayStr(offsetDays) {
+    const d = new Date();
+    if (offsetDays) d.setDate(d.getDate() + offsetDays);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function createSeedState() {
+    const t = Date.now();
+    return {
+      books: [
+        { id: 'b-focus', title: 'Deep Work Field Notes', author: 'Starter Pack', color: '#2F5D50', accent: '#488272', chapterCount: 3, addedAt: t - 86400000 * 3 },
+        { id: 'b-models', title: 'Everyday Mental Models', author: 'Starter Pack', color: '#7A4B2A', accent: '#A66B41', chapterCount: 3, addedAt: t - 86400000 * 2 },
+        { id: 'b-reading', title: 'How to Read Actively', author: 'Starter Pack', color: '#2D5C8A', accent: '#4B82B8', chapterCount: 2, addedAt: t - 86400000 }
+      ],
+      cards: [
+        {
+          id: 'c1', bookId: 'b-focus', type: 'idea', chapter: 'Ch. 1 · Attention Economics',
+          title: 'Depth beats fragmented effort',
+          body: 'An hour of uninterrupted, distraction-free thinking reliably produces work that three scattered hours never match.',
+          bullets: [
+            'Protect one 60–90 minute block before checking messages.',
+            'Name the single concrete output before opening your laptop.'
+          ],
+          context: 'Whenever you switch between a hard problem and a chat notification, part of your attention remains stuck on the previous task—draining working memory even after you return.',
+          note: '', stashes: ['st-focus'], reps: 0, interval: 0, ease: 2.5, due: t
+        },
+        {
+          id: 'c2', bookId: 'b-focus', type: 'hottake', chapter: 'Ch. 2 · Myths of Busyness',
+          title: 'Multitasking saves time when tasks feel simple.',
+          answer: false,
+          verdict: 'Myth. Rapid task-switching adds cognitive residue that lowers accuracy and makes routine work stretch longer than batching.',
+          context: 'True efficiency comes from grouping shallow errands together inside a fixed afternoon window so your best mental energy stays intact.',
+          note: '', stashes: [], reps: 0, interval: 0, ease: 2.5, due: t
+        },
+        {
+          id: 'c3', bookId: 'b-models', type: 'cloze', chapter: 'Ch. 1 · Thinking Clearly',
+          title: 'Fill the missing concept',
+          clozeTemplate: 'Second-order thinking asks not only "what happens next?", but [[and then what]]? Most avoidable mistakes ignore the [[delayed]] consequences.',
+          context: 'First-order effects are immediate and tempting; second-order effects ripple through habits, trust, and long-term leverage months later.',
+          note: '', stashes: ['st-models'], reps: 0, interval: 0, ease: 2.5, due: t
+        },
+        {
+          id: 'c4', bookId: 'b-models', type: 'quote', chapter: 'Ch. 2 · Inversion',
+          title: 'Solve problems backwards',
+          body: 'Instead of asking how to guarantee brilliance, ask what reliably causes failure—and systematically remove those traps first.',
+          highlight: 'remove those traps first',
+          context: 'Inversion exposes blind spots faster than optimism. Removing five obvious ways a project can derail beats chasing one clever shortcut.',
+          note: '', stashes: ['st-models'], reps: 0, interval: 0, ease: 2.5, due: t
+        },
+        {
+          id: 'c5', bookId: 'b-reading', type: 'scenario', chapter: 'Ch. 1 · Active Recall',
+          title: 'You just finished a chapter full of good ideas. What sticks best?',
+          options: [
+            { text: 'Re-read your highlighted lines twice right away', correct: false, feedback: 'Re-reading feels fluent and reassuring, but familiarity fades quickly without retrieval effort.' },
+            { text: 'Close the book and summarize three ideas from memory', correct: true, feedback: 'Spot on. Pulling an idea out of memory strengthens the pathway far more than passively scanning highlights.' },
+            { text: 'Buy a second book on the same topic to reinforce it', correct: false, feedback: 'More input without reflection usually adds overlapping notes instead of deeper understanding.' }
+          ],
+          context: 'Active recall works best when retrieval takes a tiny bit of effort—just enough to reveal what you actually remember versus what merely sounded smart.',
+          note: '', stashes: ['st-focus'], reps: 0, interval: 0, ease: 2.5, due: t
+        },
+        {
+          id: 'c6', bookId: 'b-focus', type: 'cloze', chapter: 'Ch. 3 · Shutdown Rituals',
+          title: 'Closing the mental loop',
+          clozeTemplate: 'An end-of-day [[shutdown ritual]] writes unfinished tasks onto tomorrow’s list so your brain stops [[rehearsing]] open loops at night.',
+          context: 'Unwritten tasks create background stress (often called the Zeigarnik effect). Capturing a clear next step lets attention genuinely rest.',
+          note: '', stashes: ['st-focus'], reps: 0, interval: 0, ease: 2.5, due: t
+        },
+        {
+          id: 'c7', bookId: 'b-models', type: 'idea', chapter: 'Ch. 3 · Opportunity Cost',
+          title: 'Every yes carries an invisible no',
+          body: 'Comparing an option only to zero makes almost everything look worthwhile. Judge new commitments against your single best alternative.',
+          bullets: [
+            'Ask: what existing priority gets squeezed if I take this on?',
+            'Keep a short "not-now" list for genuinely good ideas.'
+          ],
+          context: 'Time, energy, and focus are finite. Opportunity cost keeps calendars honest without relying on willpower alone.',
+          note: '', stashes: ['st-models'], reps: 0, interval: 0, ease: 2.5, due: t
+        },
+        {
+          id: 'c8', bookId: 'b-reading', type: 'hottake', chapter: 'Ch. 2 · Bite-Sized Learning',
+          title: 'Reading 10% of a great book deeply beats skimming 100% passively.',
+          answer: true,
+          verdict: 'True. A single principle applied this week changes more than twenty half-remembered chapters sitting in a completed list.',
+          context: 'Card-based reading exists to bridge the gap between finishing a page and actually reusing an idea in daily life.',
+          note: '', stashes: [], reps: 0, interval: 0, ease: 2.5, due: t
+        }
+      ],
+      stashes: [
+        { id: 'st-focus', name: 'Daily Focus' },
+        { id: 'st-models', name: 'Mental Models' }
+      ],
+      settings: {
+        theme: 'paper',
+        font: 'serif',
+        fontSize: 19,
+        dailyGoal: 10,
+        ruler: false,
+        showStreak: true,
+        ttsRate: 0.95,
+        ttsPauseMs: 320,
+        voiceName: '',
+        ttsEngine: 'kokoro',
+        kokoroVoice: 'af_heart'
+      },
+      stats: {
+        reviewedByDate: {},
+        streak: 0,
+        lastActiveDate: null
+      }
+    };
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && Array.isArray(parsed.books) && Array.isArray(parsed.cards)) return parsed;
+      }
+    } catch (e) {}
+    return createSeedState();
+  }
+
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  let state = loadState();
+  let activeTab = 'today';
+  let todayFilter = 'all'; // 'all' | 'due' | bookId
+  let stashFilter = 'all';
+  let currentIndex = 0;
+  let undoStack = [];
+  let clozeRevealed = {};
+  let answeredCards = {};
+  let speaking = false;
+  let ttsSessionId = 0;
+  let ttsPauseTimer = null;
+  let ttsActiveIdx = -1;
+  let ttsTotalSegs = 0;
+  let availableVoices = [];
+  let toastTimer = null;
+  let activeModalConfirm = null;
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2300);
+  }
+
+  function escHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function applySettings() {
+    document.documentElement.setAttribute('data-theme', state.settings.theme || 'paper');
+    document.documentElement.setAttribute('data-font', state.settings.font || 'serif');
+    document.documentElement.style.setProperty('--card-size', (state.settings.fontSize || 19) + 'px');
+    document.body.classList.toggle('ruler-on', !!state.settings.ruler);
+    document.getElementById('btnRulerTop').classList.toggle('active', !!state.settings.ruler);
+  }
+
+  function getDeck() {
+    const now = Date.now();
+    let list = state.cards.slice();
+    if (todayFilter === 'due') {
+      list = list.filter(c => (c.due || 0) <= now);
+    } else if (todayFilter !== 'all') {
+      list = list.filter(c => c.bookId === todayFilter);
+    }
+    return list;
+  }
+
+  function getBook(id) {
+    return state.books.find(b => b.id === id) || { title: 'Unknown', author: '', color: '#2F5D50', accent: '#488272' };
+  }
+
+  function formatInterval(days) {
+    if (days < 1 / 24) return Math.max(10, Math.round(days * 24 * 60)) + 'm';
+    if (days < 1) return Math.round(days * 24) + 'h';
+    if (days === 1) return '1d';
+    if (days < 30) return Math.round(days) + 'd';
+    return (days / 30).toFixed(1).replace(/\.0$/, '') + 'mo';
+  }
+
+  function previewNextInterval(card, quality) {
+    const reps = card.reps || 0;
+    const ivl = card.interval || 0;
+    const ease = card.ease || 2.5;
+    if (quality === 1) return 10 / (24 * 60); // 10 min
+    if (quality === 2) return reps === 0 ? 0.5 : Math.max(1, ivl * 1.2);
+    if (quality === 3) return reps === 0 ? 1 : reps === 1 ? 4 : Math.round(ivl * ease);
+    return reps === 0 ? 3 : Math.max(2, Math.round((ivl || 2) * (ease + 0.35)));
+  }
+
+  const KOKORO_VOICES = [
+    { id: 'af_heart', label: 'Heart (US Female · Warm ★)' },
+    { id: 'af_bella', label: 'Bella (US Female · Expressive)' },
+    { id: 'af_nicole', label: 'Nicole (US Female · Soft)' },
+    { id: 'am_michael', label: 'Michael (US Male · Calm)' },
+    { id: 'am_adam', label: 'Adam (US Male · Deep)' },
+    { id: 'bf_emma', label: 'Emma (UK Female · Crisp)' },
+    { id: 'bm_george', label: 'George (UK Male · Classic)' }
+  ];
+
+  let kokoroWorker = null;
+  let kokoroReady = false;
+  let kokoroLoading = false;
+  let kokoroBackend = '';
+  let kokoroReqId = 0;
+  let kokoroPending = {};
+  let activeAudioEl = null;
+  let activeAudioUrl = null;
+
+  function updateKokoroUI(text, progressPct) {
+    const st = document.getElementById('kokoroStatusText');
+    const bar = document.getElementById('kokoroProgressBar');
+    const fill = document.getElementById('kokoroProgressFill');
+    const btn = document.getElementById('btnLoadKokoro');
+    if (st && text) st.textContent = text;
+    if (typeof progressPct === 'number' && bar && fill) {
+      bar.classList.add('show');
+      fill.style.width = Math.max(2, Math.min(100, progressPct)) + '%';
+    }
+    if (btn) {
+      if (kokoroReady) { btn.textContent = 'Ready Offline ✓'; btn.disabled = true; btn.style.opacity = '0.7'; }
+      else if (kokoroLoading) { btn.textContent = 'Downloading...'; btn.disabled = true; }
+      else { btn.textContent = 'Download Voice Model'; btn.disabled = false; btn.style.opacity = '1'; }
+    }
+  }
+
+  function ensureKokoroWorker() {
+    if (kokoroWorker) return kokoroWorker;
+    kokoroWorker = new Worker('./kokoro-worker.js', { type: 'module' });
+    kokoroWorker.addEventListener('message', (e) => {
+      const msg = e.data || {};
+      if (msg.type === 'status') {
+        kokoroLoading = true;
+        updateKokoroUI(msg.message || 'Loading Kokoro-82M...');
+      } else if (msg.type === 'progress') {
+        kokoroLoading = true;
+        updateKokoroUI(`Downloading model (${msg.progress}%)...`, msg.progress);
+      } else if (msg.type === 'ready') {
+        kokoroReady = true;
+        kokoroLoading = false;
+        kokoroBackend = msg.backend || '';
+        updateKokoroUI(`Kokoro-82M ready offline (${kokoroBackend})`, 100);
+        showToast('Kokoro neural voice ready offline!');
+      } else if (msg.type === 'audio' && msg.id != null) {
+        const p = kokoroPending[msg.id];
+        if (p) { delete kokoroPending[msg.id]; p.resolve(msg.blob); }
+      } else if (msg.type === 'error') {
+        kokoroLoading = false;
+        if (msg.id != null && kokoroPending[msg.id]) {
+          kokoroPending[msg.id].reject(new Error(msg.error));
+          delete kokoroPending[msg.id];
+        }
+        updateKokoroUI('Load failed: ' + (msg.error || 'Check connection for first download'));
+        showToast('Kokoro error: ' + (msg.error || 'failed'));
+      }
+    });
+    return kokoroWorker;
+  }
+
+  function synthesizeWithKokoro(text, voice, speed) {
+    const worker = ensureKokoroWorker();
+    const id = ++kokoroReqId;
+    return new Promise((resolve, reject) => {
+      kokoroPending[id] = { resolve, reject };
+      worker.postMessage({ type: 'synthesize', id, text, voice, speed });
+    });
+  }
+
+  function populateKokoroVoiceSelects() {
+    const sel = document.getElementById('selKokoroVoice');
+    const chosen = state.settings.kokoroVoice || 'af_heart';
+    const opts = KOKORO_VOICES.map(v => `<option value="${v.id}" ${v.id === chosen ? 'selected' : ''}>${v.label}</option>`).join('');
+    if (sel) sel.innerHTML = opts;
+    if (state.settings.ttsEngine === 'kokoro') {
+      const inspSel = document.getElementById('inspVoiceSel');
+      if (inspSel) inspSel.innerHTML = opts;
+    }
+  }
+
+  function applyEngineVisibility() {
+    const eng = state.settings.ttsEngine || 'kokoro';
+    document.querySelectorAll('#engineTabs button').forEach(b => b.classList.toggle('active', b.dataset.eng === eng));
+    const kp = document.getElementById('kokoroPanel');
+    const sb = document.getElementById('systemVoiceBox');
+    if (kp) kp.style.display = eng === 'kokoro' ? 'flex' : 'none';
+    if (sb) sb.style.display = eng === 'system' ? 'flex' : 'none';
+    populateKokoroVoiceSelects();
+    if (eng === 'system') populateVoiceSelects();
+  }
+
+  function scoreVoice(v) {
+    const name = (v.name || '').toLowerCase();
+    const lang = (v.lang || '').toLowerCase();
+    let score = 0;
+    if (/(natural|neural|online|premium|enhanced|studio|wavenet|journey|chirp)/i.test(name)) score += 60;
+    if (/(ava|zoe|allison|samantha|daniel|karen|moira|aria|jenny|guy|sonia|ryan|libby|neerja|prabhat|rishi|veena|serena|martha|oliver|google uk|google us)/i.test(name)) score += 25;
+    if (lang.startsWith('en-')) score += 18;
+    else if (lang.startsWith('hi-')) score += 15;
+    else if (lang.startsWith('en')) score += 12;
+    if (v.localService) score += 8;
+    if (/(compact|espeak|festival|robot|fred|bells|boing|whisper|zarvox|trinoids|albert|bad news|good news|organ)/i.test(name)) score -= 35;
+    return score;
+  }
+
+  function voiceBadgeLabel(v) {
+    const name = (v.name || '').toLowerCase();
+    if (/(natural|neural|premium|enhanced|studio|wavenet|online)/i.test(name)) return ' ★ Best';
+    if (!v.localService) return ' · Online';
+    return '';
+  }
+
+  function refreshVoices() {
+    if (!('speechSynthesis' in window)) return [];
+    const list = window.speechSynthesis.getVoices() || [];
+    availableVoices = list.slice().sort((a, b) => scoreVoice(b) - scoreVoice(a));
+    populateVoiceSelects();
+    return availableVoices;
+  }
+
+  function getSelectedVoice() {
+    if (!availableVoices.length) refreshVoices();
+    if (!availableVoices.length) return null;
+    if (state.settings.voiceName) {
+      const exact = availableVoices.find(v => v.name === state.settings.voiceName);
+      if (exact) return exact;
+    }
+    return availableVoices[0];
+  }
+
+  function populateVoiceSelects() {
+    const sel = document.getElementById('selVoice');
+    const inspSel = document.getElementById('inspVoiceSel');
+    const hint = document.getElementById('voiceQualityHint');
+    if (!availableVoices.length) {
+      const emptyOpt = '<option value="">System default voice</option>';
+      if (sel) sel.innerHTML = emptyOpt;
+      if (inspSel) inspSel.innerHTML = emptyOpt;
+      if (hint) hint.textContent = 'No browser voices exposed here — open in Safari/Edge locally.';
+      return;
+    }
+    const chosen = getSelectedVoice();
+    const enVoices = availableVoices.filter(v => /^en/i.test(v.lang || ''));
+    const hiVoices = availableVoices.filter(v => /^hi/i.test(v.lang || ''));
+    const otherVoices = availableVoices.filter(v => !/^(en|hi)/i.test(v.lang || ''));
+    const optHtml = (v) => {
+      const shortName = v.name.replace(/^Microsoft\s+/i, '').replace(/\s+Online\s*\(Natural\)/i, ' Natural');
+      const selected = chosen && v.name === chosen.name ? 'selected' : '';
+      return `<option value="${escHtml(v.name)}" ${selected}>${escHtml(shortName)} (${escHtml(v.lang)})${voiceBadgeLabel(v)}</option>`;
+    };
+    let html = '';
+    if (enVoices.length) html += `<optgroup label="English (${enVoices.length})">${enVoices.map(optHtml).join('')}</optgroup>`;
+    if (hiVoices.length) html += `<optgroup label="Hindi (${hiVoices.length})">${hiVoices.map(optHtml).join('')}</optgroup>`;
+    if (otherVoices.length) html += `<optgroup label="Other Languages (${otherVoices.length})">${otherVoices.map(optHtml).join('')}</optgroup>`;
+    if (!html) html = availableVoices.map(optHtml).join('');
+    if (sel) sel.innerHTML = html;
+    if (inspSel) inspSel.innerHTML = html;
+    if (hint) {
+      const hasEnhanced = availableVoices.some(v => /(natural|neural|premium|enhanced|studio|wavenet|online)/i.test(v.name || ''));
+      hint.textContent = `Showing ${enVoices.length} English · ${availableVoices.length} total browser voices` +
+        (hasEnhanced ? ' (Enhanced/Natural detected).' : ' (OS Enhanced/Premium voices are hidden by this browser).');
+    }
+  }
+
+  function splitSentences(text) {
+    const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!cleaned) return [];
+    const matches = cleaned.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g);
+    return (matches || [cleaned]).map(s => s.trim()).filter(Boolean);
+  }
+
+  function getCardSpeechSegments(card) {
+    const segs = [];
+    if (card.title) segs.push({ text: card.title, role: 'title' });
+    if (card.type === 'idea') {
+      splitSentences(card.body).forEach(s => segs.push({ text: s, role: 'body' }));
+      (card.bullets || []).forEach(b => segs.push({ text: b, role: 'bullet' }));
+    } else if (card.type === 'quote') {
+      splitSentences(card.body).forEach(s => segs.push({ text: s, role: 'quote' }));
+    } else if (card.type === 'cloze') {
+      const filled = (card.clozeTemplate || '').replace(/\[\[(.*?)\]\]/g, '$1');
+      splitSentences(filled).forEach(s => segs.push({ text: s, role: 'body' }));
+    } else if (card.type === 'hottake') {
+      if (answeredCards[card.id] !== undefined && card.verdict) {
+        splitSentences(card.verdict).forEach(s => segs.push({ text: s, role: 'verdict' }));
+      }
+    } else if (card.type === 'scenario') {
+      const picked = answeredCards[card.id];
+      if (picked !== undefined && card.options[picked]) {
+        splitSentences(card.options[picked].feedback).forEach(s => segs.push({ text: s, role: 'verdict' }));
+      }
+    }
+    return segs;
+  }
+
+  function highlightActiveSegment(idx) {
+    ttsActiveIdx = idx;
+    document.querySelectorAll('.tts-seg').forEach(el => {
+      el.classList.toggle('tts-active', Number(el.dataset.ttsIdx) === idx);
+    });
+    const statusEl = document.getElementById('ttsStatusText');
+    if (statusEl && speaking && idx >= 0) {
+      statusEl.textContent = `Reading ${idx + 1}/${ttsTotalSegs}`;
+    }
+  }
+
+  function stopSpeech() {
+    ttsSessionId++;
+    clearTimeout(ttsPauseTimer);
+    ttsPauseTimer = null;
+    if (activeAudioEl) { try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (e) {} activeAudioEl = null; }
+    if (activeAudioUrl) { try { URL.revokeObjectURL(activeAudioUrl); } catch (e) {} activeAudioUrl = null; }
+    try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
+    speaking = false;
+    ttsActiveIdx = -1;
+    document.querySelectorAll('.tts-seg.tts-active').forEach(el => el.classList.remove('tts-active'));
+  }
+
+  function speakCard(card) {
+    if (speaking) {
+      stopSpeech();
+      renderToday();
+      return;
+    }
+    stopSpeech();
+    const segs = getCardSpeechSegments(card);
+    if (!segs.length) return;
+    const mySession = ++ttsSessionId;
+    const baseRate = Number(state.settings.ttsRate) || 0.95;
+    const pauseMs = Number(state.settings.ttsPauseMs) || 320;
+    speaking = true;
+    ttsTotalSegs = segs.length;
+    renderToday();
+
+    if ((state.settings.ttsEngine || 'kokoro') === 'kokoro') {
+      const kVoice = state.settings.kokoroVoice || 'af_heart';
+      if (!kokoroReady) {
+        showToast('Loading Kokoro-82M neural voice (cached offline after first download)...');
+      }
+      const playKokoroSeq = async (i) => {
+        if (mySession !== ttsSessionId) return;
+        if (i >= segs.length) {
+          speaking = false;
+          ttsActiveIdx = -1;
+          renderToday();
+          return;
+        }
+        highlightActiveSegment(i);
+        const statusEl = document.getElementById('ttsStatusText');
+        if (statusEl && !kokoroReady) statusEl.textContent = 'Loading HD voice...';
+        try {
+          const blob = await synthesizeWithKokoro(segs[i].text, kVoice, baseRate);
+          if (mySession !== ttsSessionId) return;
+          activeAudioUrl = URL.createObjectURL(blob);
+          const audio = new Audio(activeAudioUrl);
+          activeAudioEl = audio;
+          audio.onended = () => {
+            if (mySession !== ttsSessionId) return;
+            try { URL.revokeObjectURL(activeAudioUrl); } catch (e) {}
+            activeAudioUrl = null;
+            const gap = segs[i].role === 'title' ? pauseMs + 140 : pauseMs;
+            ttsPauseTimer = setTimeout(() => playKokoroSeq(i + 1), gap);
+          };
+          audio.onerror = () => {
+            if (mySession !== ttsSessionId) return;
+            speaking = false; ttsActiveIdx = -1; renderToday();
+          };
+          await audio.play();
+        } catch (err) {
+          if (mySession !== ttsSessionId) return;
+          speaking = false; ttsActiveIdx = -1; renderToday();
+          showToast('Neural voice unavailable — switch to System Browser in Settings.');
+        }
+      };
+      playKokoroSeq(0);
+      return;
+    }
+
+    if (!('speechSynthesis' in window)) {
+      speaking = false;
+      renderToday();
+      showToast('Read-aloud is not supported in this browser.');
+      return;
+    }
+    const voice = getSelectedVoice();
+
+    const speakNext = (i) => {
+      if (mySession !== ttsSessionId) return;
+      if (i >= segs.length) {
+        speaking = false;
+        ttsActiveIdx = -1;
+        renderToday();
+        return;
+      }
+      highlightActiveSegment(i);
+      const seg = segs[i];
+      const utter = new SpeechSynthesisUtterance(seg.text);
+      if (voice) utter.voice = voice;
+      utter.rate = seg.role === 'title' ? Math.max(0.8, baseRate * 0.96) : baseRate;
+      utter.pitch = seg.role === 'title' ? 1.04 : 1.0;
+      utter.onend = () => {
+        if (mySession !== ttsSessionId) return;
+        const gap = seg.role === 'title' ? pauseMs + 140 : pauseMs;
+        ttsPauseTimer = setTimeout(() => speakNext(i + 1), gap);
+      };
+      utter.onerror = () => {
+        if (mySession !== ttsSessionId) return;
+        speaking = false;
+        ttsActiveIdx = -1;
+        renderToday();
+      };
+      window.speechSynthesis.speak(utter);
+    };
+    speakNext(0);
+  }
+
+  function rateCard(cardId, quality) {
+    const card = state.cards.find(c => c.id === cardId);
+    if (!card) return;
+    stopSpeech();
+    const prevSnapshot = {
+      cardId,
+      prevIndex: currentIndex,
+      prevState: { reps: card.reps, interval: card.interval, ease: card.ease, due: card.due },
+      prevTodayCount: state.stats.reviewedByDate[todayStr()] || 0
+    };
+    const nextIvl = previewNextInterval(card, quality);
+    if (quality === 1) {
+      card.reps = 0;
+      card.ease = Math.max(1.3, (card.ease || 2.5) - 0.2);
+      card.interval = 0;
+    } else {
+      card.reps = (card.reps || 0) + 1;
+      card.interval = nextIvl;
+      card.ease = Math.max(1.3, (card.ease || 2.5) + (quality === 4 ? 0.15 : quality === 2 ? -0.1 : 0));
+    }
+    card.due = Date.now() + nextIvl * 86400000;
+
+    const key = todayStr();
+    state.stats.reviewedByDate[key] = (state.stats.reviewedByDate[key] || 0) + 1;
+    if (state.stats.lastActiveDate !== key) {
+      const yesterday = todayStr(-1);
+      state.stats.streak = (state.stats.lastActiveDate === yesterday) ? (state.stats.streak || 0) + 1 : 1;
+      state.stats.lastActiveDate = key;
+    }
+    undoStack.push(prevSnapshot);
+    if (undoStack.length > 20) undoStack.shift();
+    saveState();
+
+    const cardEl = document.querySelector('.reading-card');
+    if (cardEl) cardEl.classList.add(quality === 1 ? 'exit-left' : 'exit-right');
+    setTimeout(() => {
+      const deck = getDeck();
+      if (todayFilter !== 'due') currentIndex = Math.min(currentIndex + 1, deck.length);
+      else if (currentIndex >= deck.length) currentIndex = Math.max(0, deck.length - 1);
+      renderToday();
+      showToast('Scheduled in ' + formatInterval(nextIvl));
+    }, 180);
+  }
+
+  function undoLast() {
+    const snap = undoStack.pop();
+    if (!snap) return;
+    const card = state.cards.find(c => c.id === snap.cardId);
+    if (card) Object.assign(card, snap.prevState);
+    state.stats.reviewedByDate[todayStr()] = snap.prevTodayCount;
+    currentIndex = Math.max(0, snap.prevIndex);
+    saveState();
+    renderToday();
+    showToast('Undid last rating');
+  }
+
+  function renderGoalRing() {
+    const done = state.stats.reviewedByDate[todayStr()] || 0;
+    const goal = Number(state.settings.dailyGoal) || 10;
+    const pct = Math.min(1, done / goal);
+    const r = 11;
+    const circ = 2 * Math.PI * r;
+    const offset = circ * (1 - pct);
+    document.getElementById('goalRingWrap').innerHTML =
+      `<svg width="26" height="26" viewBox="0 0 28 28">
+        <circle cx="14" cy="14" r="${r}" fill="none" stroke="var(--surface-alt)" stroke-width="3"/>
+        <circle cx="14" cy="14" r="${r}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"
+          stroke-dasharray="${circ.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" transform="rotate(-90 14 14)"/>
+      </svg>
+      <span>${done} / ${goal} today</span>`;
+
+    const sb = document.getElementById('streakBadge');
+    if (state.settings.showStreak) {
+      sb.style.display = 'inline-flex';
+      sb.textContent = (state.stats.streak || 0) + 'd streak';
+    } else {
+      sb.style.display = 'none';
+    }
+  }
+
+  function renderTodayFilters() {
+    const dueCount = state.cards.filter(c => (c.due || 0) <= Date.now()).length;
+    const el = document.getElementById('todayFilters');
+    let html = `<button class="chip ${todayFilter === 'all' ? 'active' : ''}" data-filter="all">All (${state.cards.length})</button>`;
+    html += `<button class="chip ${todayFilter === 'due' ? 'active' : ''}" data-filter="due">Due Now (${dueCount})</button>`;
+    state.books.forEach(b => {
+      const cnt = state.cards.filter(c => c.bookId === b.id).length;
+      html += `<button class="chip ${todayFilter === b.id ? 'active' : ''}" data-filter="${escHtml(b.id)}">${escHtml(b.title)} (${cnt})</button>`;
+    });
+    el.innerHTML = html;
+    el.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        todayFilter = btn.dataset.filter;
+        currentIndex = 0;
+        renderToday();
+      });
+    });
+  }
+
+  function buildClozeHtml(card) {
+    let idx = 0;
+    const revealedSet = clozeRevealed[card.id] || {};
+    return escHtml(card.clozeTemplate).replace(/\[\[(.*?)\]\]/g, (_, ans) => {
+      const cur = idx++;
+      const isOpen = !!revealedSet[cur];
+      return `<button type="button" class="cloze-blank ${isOpen ? 'revealed' : ''}" data-cloze-idx="${cur}" aria-label="Toggle hidden word">${ans}</button>`;
+    });
+  }
+
+  function renderToday() {
+    renderGoalRing();
+    renderTodayFilters();
+    const deck = getDeck();
+    const wrap = document.getElementById('cardStageWrap');
+    const srsWrap = document.getElementById('srsBarWrap');
+    const insp = document.getElementById('inspectorPanel');
+    const prog = document.getElementById('deckProgress');
+    const ctr = document.getElementById('deckCounter');
+    document.getElementById('btnUndo').disabled = undoStack.length === 0;
+
+    if (!deck.length || currentIndex >= deck.length) {
+      prog.style.width = '100%';
+      ctr.textContent = deck.length + ' / ' + deck.length;
+      srsWrap.innerHTML = '';
+      wrap.innerHTML = `<div class="done-card">
+        <div style="font-size:38px;">✓</div>
+        <h2>${deck.length ? 'Session complete' : 'No cards due right now'}</h2>
+        <p>${deck.length ? 'You reviewed every card in this deck. Come back later or switch to All Cards.' : 'All caught up! Switch to All Cards or import a new book excerpt in your Library.'}</p>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+          <button class="primary-btn" id="btnRestartDeck">${todayFilter === 'due' ? 'Browse All Cards' : 'Read Deck Again'}</button>
+          <button class="secondary-btn" id="btnGoImport">Add Book Excerpt</button>
+        </div>
+      </div>`;
+      document.getElementById('btnRestartDeck').addEventListener('click', () => {
+        if (todayFilter === 'due') todayFilter = 'all';
+        currentIndex = 0;
+        renderToday();
+      });
+      document.getElementById('btnGoImport').addEventListener('click', () => {
+        switchTab('library');
+        document.getElementById('importPanel').style.display = 'block';
+      });
+      insp.innerHTML = `<h3>Source Context</h3><div class="context-box">Select any card to inspect its original passage, attach personal notes, and organize it into Stashes.</div>`;
+      return;
+    }
+
+    const card = deck[currentIndex];
+    const book = getBook(card.bookId);
+    const meta = TYPE_META[card.type] || TYPE_META.idea;
+    const isSaved = card.stashes && card.stashes.length > 0;
+    const pct = ((currentIndex + 1) / deck.length) * 100;
+    prog.style.width = pct + '%';
+    ctr.textContent = (currentIndex + 1) + ' / ' + deck.length;
+    document.getElementById('btnPrev').disabled = currentIndex === 0;
+    document.getElementById('btnNext').disabled = currentIndex >= deck.length - 1;
+
+    let segCursor = 0;
+    const wrapSeg = (htmlStr) => {
+      const idx = segCursor++;
+      const activeCls = (speaking && ttsActiveIdx === idx) ? ' tts-active' : '';
+      return `<span class="tts-seg${activeCls}" data-tts-idx="${idx}">${htmlStr}</span>`;
+    };
+    let bodyHtml = `<h2 class="card-title">${wrapSeg(escHtml(card.title))}</h2>`;
+    if (card.type === 'idea') {
+      bodyHtml += `<p class="card-prose">${splitSentences(card.body).map(st => wrapSeg(escHtml(st))).join(' ')}</p>`;
+      if (card.bullets && card.bullets.length) {
+        bodyHtml += `<ul class="card-bullets">${card.bullets.map(b => `<li>${wrapSeg(escHtml(b))}</li>`).join('')}</ul>`;
+      }
+    } else if (card.type === 'quote') {
+      const hlEsc = card.highlight ? escHtml(card.highlight) : '';
+      const qHtml = splitSentences(card.body).map(st => {
+        let e = escHtml(st);
+        if (hlEsc && e.includes(hlEsc)) e = e.replace(hlEsc, `<span class="quote-hl">${hlEsc}</span>`);
+        return wrapSeg(e);
+      }).join(' ');
+      bodyHtml += `<blockquote class="card-quote">${qHtml}</blockquote>`;
+    } else if (card.type === 'cloze') {
+      const clozeParts = splitSentences(card.clozeTemplate);
+      let cBlankIdx = 0;
+      const revealedSet = clozeRevealed[card.id] || {};
+      const clozeHtml = clozeParts.map(part => {
+        const inner = escHtml(part).replace(/\[\[(.*?)\]\]/g, (_, ans) => {
+          const cur = cBlankIdx++;
+          const isOpen = !!revealedSet[cur];
+          return `<button type="button" class="cloze-blank ${isOpen ? 'revealed' : ''}" data-cloze-idx="${cur}" aria-label="Toggle hidden word">${ans}</button>`;
+        });
+        return wrapSeg(inner);
+      }).join(' ');
+      bodyHtml += `<p class="card-prose">${clozeHtml}</p>`;
+      bodyHtml += `<div style="margin-top:14px;font-size:12.5px;color:var(--text-muted);">Tap a dashed blank (or press Space) to reveal the key concept.</div>`;
+    } else if (card.type === 'hottake') {
+      const ans = answeredCards[card.id];
+      bodyHtml += `<div class="choice-grid">
+        <button class="choice-btn ${ans !== undefined ? (card.answer === true ? 'correct' : (ans === true ? 'incorrect' : 'dimmed')) : ''}" data-ht="true" ${ans !== undefined ? 'disabled' : ''}><span>True</span><span>✓</span></button>
+        <button class="choice-btn ${ans !== undefined ? (card.answer === false ? 'correct' : (ans === false ? 'incorrect' : 'dimmed')) : ''}" data-ht="false" ${ans !== undefined ? 'disabled' : ''}><span>Myth</span><span>✕</span></button>
+      </div>`;
+      if (ans !== undefined) {
+        const vHtml = splitSentences(card.verdict).map(st => wrapSeg(escHtml(st))).join(' ');
+        bodyHtml += `<div class="verdict-box"><strong>${ans === card.answer ? 'Right call.' : 'Good check.'}</strong> ${vHtml}</div>`;
+      }
+    } else if (card.type === 'scenario') {
+      const picked = answeredCards[card.id];
+      bodyHtml += `<div class="choice-grid vertical">${card.options.map((o, i) => {
+        let cls = '';
+        if (picked !== undefined) {
+          cls = o.correct ? 'correct' : (picked === i ? 'incorrect' : 'dimmed');
+        }
+        return `<button class="choice-btn ${cls}" data-sc="${i}" ${picked !== undefined ? 'disabled' : ''}><span>${escHtml(o.text)}</span></button>`;
+      }).join('')}</div>`;
+      if (picked !== undefined) {
+        const fHtml = splitSentences(card.options[picked].feedback).map(st => wrapSeg(escHtml(st))).join(' ');
+        bodyHtml += `<div class="verdict-box">${fHtml}</div>`;
+      }
+    }
+
+    wrap.innerHTML = `<div class="card-stage">
+      <article class="reading-card" id="activeReadingCard">
+        <div class="ruler-band" id="rulerBand"></div>
+        <div class="card-accent-bar" style="background:${escHtml(book.color)};"></div>
+        <div class="card-head">
+          <span class="card-type-pill" style="background:${meta.bg};color:${meta.color};">${meta.label}</span>
+          <span class="card-meta-right">${escHtml(card.chapter || 'Excerpt')}</span>
+        </div>
+        <div class="card-body">${bodyHtml}</div>
+        <div class="card-foot">
+          <div class="book-ref">
+            <span class="book-dot" style="background:${escHtml(book.color)};"></span>
+            <span class="book-ref-text"><strong>${escHtml(book.title)}</strong>${book.author ? ' · ' + escHtml(book.author) : ''}</span>
+          </div>
+          <div class="card-actions">
+            ${speaking ? `<span class="tts-status-pill"><span class="tts-wave"><i></i><i></i><i></i></span><span id="ttsStatusText">Reading ${Math.max(1, ttsActiveIdx + 1)}/${ttsTotalSegs || 1}</span></span>` : ''}
+            <button class="icon-btn ${speaking ? 'active' : ''}" id="btnSpeakCard" title="${speaking ? 'Stop reading (R)' : 'Read aloud (R)'}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+            <button class="icon-btn ${isSaved ? 'active' : ''}" id="btnQuickSave" title="Save to default stash">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="${isSaved ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+            </button>
+          </div>
+        </div>
+      </article>
+    </div>`;
+
+    // Rating Bar
+    srsWrap.innerHTML = `<div class="srs-bar">
+      <button class="srs-btn" data-q="1"><span class="lbl">Again</span><span class="ivl">${formatInterval(previewNextInterval(card, 1))}</span></button>
+      <button class="srs-btn" data-q="2"><span class="lbl">Hard</span><span class="ivl">${formatInterval(previewNextInterval(card, 2))}</span></button>
+      <button class="srs-btn" data-q="3"><span class="lbl">Good</span><span class="ivl">${formatInterval(previewNextInterval(card, 3))}</span></button>
+      <button class="srs-btn" data-q="4"><span class="lbl">Easy</span><span class="ivl">${formatInterval(previewNextInterval(card, 4))}</span></button>
+    </div>`;
+
+    srsWrap.querySelectorAll('.srs-btn').forEach(btn => {
+      btn.addEventListener('click', () => rateCard(card.id, Number(btn.dataset.q)));
+    });
+
+    // Card interactions
+    wrap.querySelectorAll('.cloze-blank').forEach(btn => {
+      btn.addEventListener('click', () => {
+        clozeRevealed[card.id] = clozeRevealed[card.id] || {};
+        const idx = btn.dataset.clozeIdx;
+        clozeRevealed[card.id][idx] = !clozeRevealed[card.id][idx];
+        renderToday();
+      });
+    });
+    wrap.querySelectorAll('[data-ht]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        answeredCards[card.id] = btn.dataset.ht === 'true';
+        renderToday();
+      });
+    });
+    wrap.querySelectorAll('[data-sc]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        answeredCards[card.id] = Number(btn.dataset.sc);
+        renderToday();
+      });
+    });
+    document.getElementById('btnSpeakCard').addEventListener('click', () => speakCard(card));
+    document.getElementById('btnQuickSave').addEventListener('click', () => {
+      if (!state.stashes.length) state.stashes.push({ id: 'st-saved', name: 'Saved Ideas' });
+      const firstId = state.stashes[0].id;
+      card.stashes = card.stashes || [];
+      if (card.stashes.includes(firstId)) {
+        card.stashes = card.stashes.filter(s => s !== firstId);
+        showToast('Removed from ' + state.stashes[0].name);
+      } else {
+        card.stashes.push(firstId);
+        showToast('Saved to ' + state.stashes[0].name);
+      }
+      saveState();
+      renderToday();
+    });
+
+    // Pointer swipe physics
+    const cardEl = document.getElementById('activeReadingCard');
+    let startX = 0, dx = 0, dragging = false;
+    cardEl.addEventListener('pointerdown', e => {
+      if (e.target.closest('button, input, textarea')) return;
+      startX = e.clientX;
+      dx = 0;
+      dragging = true;
+      cardEl.classList.add('dragging');
+    });
+    cardEl.addEventListener('pointermove', e => {
+      if (state.settings.ruler) {
+        const rect = cardEl.getBoundingClientRect();
+        const band = document.getElementById('rulerBand');
+        if (band) band.style.top = Math.max(0, Math.min(rect.height - 76, e.clientY - rect.top - 38)) + 'px';
+      }
+      if (!dragging) return;
+      dx = e.clientX - startX;
+      if (Math.abs(dx) > 8) {
+        cardEl.style.transform = `translateX(${dx}px) rotate(${dx * 0.025}deg)`;
+      }
+    });
+    const endDrag = () => {
+      if (!dragging) return;
+      dragging = false;
+      cardEl.classList.remove('dragging');
+      if (dx > 95 && currentIndex > 0) {
+        cardEl.style.transform = '';
+        currentIndex--;
+        renderToday();
+      } else if (dx < -95 && currentIndex < deck.length - 1) {
+        cardEl.style.transform = '';
+        currentIndex++;
+        renderToday();
+      } else {
+        cardEl.style.transform = '';
+      }
+    };
+    cardEl.addEventListener('pointerup', endDrag);
+    cardEl.addEventListener('pointercancel', endDrag);
+
+    // Inspector Panel
+    insp.innerHTML = `
+      <div>
+        <h3>Source Passage</h3>
+        <div class="context-box" style="margin-top:8px;">
+          ${escHtml(card.context || card.body || card.title)}
+          <div class="context-source">${escHtml(book.title)} · ${escHtml(card.chapter || 'Excerpt')}</div>
+        </div>
+      </div>
+      <div>
+        <h3>Personal Note</h3>
+        <textarea class="note-area" id="inspectorNote" style="margin-top:8px;" placeholder="Add a reflection, example, or takeaway...">${escHtml(card.note || '')}</textarea>
+      </div>
+      <div>
+        <h3>Reader Voice</h3>
+        <div class="voice-row">
+          <select class="field-input" id="inspVoiceSel" style="flex:1;min-width:0;"></select>
+          <button class="secondary-btn" id="btnInspPreview" style="padding:8px 10px;" title="Preview voice">▶</button>
+        </div>
+      </div>
+      <div>
+        <h3>Stashes</h3>
+        <div class="stash-pills" style="margin-top:8px;">
+          ${state.stashes.map(st => {
+            const on = (card.stashes || []).includes(st.id);
+            return `<button class="stash-toggle ${on ? 'on' : ''}" data-st-id="${escHtml(st.id)}">${on ? '✓ ' : '+ '}${escHtml(st.name)}</button>`;
+          }).join('')}
+        </div>
+      </div>`;
+    if ((state.settings.ttsEngine || 'kokoro') === 'kokoro') populateKokoroVoiceSelects();
+    else populateVoiceSelects();
+    document.getElementById('inspVoiceSel').addEventListener('change', e => {
+      if ((state.settings.ttsEngine || 'kokoro') === 'kokoro') {
+        state.settings.kokoroVoice = e.target.value;
+        populateKokoroVoiceSelects();
+      } else {
+        state.settings.voiceName = e.target.value;
+        populateVoiceSelects();
+      }
+      saveState();
+      showToast('Voice updated');
+    });
+    document.getElementById('btnInspPreview').addEventListener('click', async () => {
+      stopSpeech();
+      const sample = 'Reading becomes effortless when ideas arrive one clear card at a time.';
+      if ((state.settings.ttsEngine || 'kokoro') === 'kokoro') {
+        try {
+          showToast('Synthesizing neural preview...');
+          const blob = await synthesizeWithKokoro(sample, state.settings.kokoroVoice || 'af_heart', Number(state.settings.ttsRate) || 0.95);
+          activeAudioUrl = URL.createObjectURL(blob);
+          activeAudioEl = new Audio(activeAudioUrl);
+          activeAudioEl.play();
+        } catch (err) {
+          showToast('Preview failed: ' + err.message);
+        }
+        return;
+      }
+      const v = getSelectedVoice();
+      const u = new SpeechSynthesisUtterance(sample);
+      if (v) u.voice = v;
+      u.rate = Number(state.settings.ttsRate) || 0.95;
+      try { window.speechSynthesis.speak(u); } catch (err) {}
+    });
+    document.getElementById('inspectorNote').addEventListener('input', e => {
+      card.note = e.target.value;
+      saveState();
+    });
+    insp.querySelectorAll('.stash-toggle').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const stId = btn.dataset.stId;
+        card.stashes = card.stashes || [];
+        if (card.stashes.includes(stId)) card.stashes = card.stashes.filter(x => x !== stId);
+        else card.stashes.push(stId);
+        saveState();
+        renderToday();
+      });
+    });
+  }
+
+  /* Pure-JS ZIP reader for client-side .epub extraction (zero external libraries!) */
+  async function extractTextFromEpub(file) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const dv = new DataView(buf.buffer);
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65558); i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd === -1) throw new Error('Could not find EPUB archive directory.');
+    const cdCount = dv.getUint16(eocd + 10, true);
+    let cdOffset = dv.getUint32(eocd + 16, true);
+    const td = new TextDecoder();
+    const parts = [];
+
+    for (let i = 0; i < cdCount && parts.length < 18; i++) {
+      if (dv.getUint32(cdOffset, true) !== 0x02014b50) break;
+      const method = dv.getUint16(cdOffset + 10, true);
+      const compSize = dv.getUint32(cdOffset + 20, true);
+      const nameLen = dv.getUint16(cdOffset + 28, true);
+      const extraLen = dv.getUint16(cdOffset + 30, true);
+      const commentLen = dv.getUint16(cdOffset + 32, true);
+      const localOffset = dv.getUint32(cdOffset + 42, true);
+      const name = td.decode(buf.subarray(cdOffset + 46, cdOffset + 46 + nameLen));
+      cdOffset += 46 + nameLen + extraLen + commentLen;
+
+      if (!/\.(xhtml|html|htm)$/i.test(name) || /nav|toc/i.test(name)) continue;
+      if (dv.getUint32(localOffset, true) !== 0x04034b50) continue;
+      const lNameLen = dv.getUint16(localOffset + 26, true);
+      const lExtraLen = dv.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+      const rawData = buf.subarray(dataStart, dataStart + compSize);
+
+      let html = '';
+      if (method === 0) {
+        html = td.decode(rawData);
+      } else if (method === 8 && typeof DecompressionStream !== 'undefined') {
+        const ds = new DecompressionStream('deflate-raw');
+        const writer = ds.writable.getWriter();
+        writer.write(rawData);
+        writer.close();
+        const resp = new Response(ds.readable);
+        html = await resp.text();
+      } else {
+        continue;
+      }
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      doc.querySelectorAll('script, style, nav').forEach(n => n.remove());
+      const txt = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim();
+      if (txt.length > 140) parts.push(txt);
+    }
+    return parts.join('\n\n');
+  }
+
+  function chunkTextIntoCards(bookId, rawText, maxChars) {
+    const clean = rawText.replace(/\r/g, '').trim();
+    const paras = clean.split(/\n{2,}/).map(p => p.replace(/\s+/g, ' ').trim()).filter(p => p.length > 45);
+    const chunks = [];
+    let buf = '';
+    paras.forEach(p => {
+      if ((buf + ' ' + p).trim().length <= maxChars) {
+        buf = (buf ? buf + ' ' : '') + p;
+      } else {
+        if (buf) chunks.push(buf);
+        if (p.length > maxChars * 1.4) {
+          const sentences = p.match(/[^.!?]+[.!?]+/g) || [p];
+          let sbuf = '';
+          sentences.forEach(s => {
+            if ((sbuf + ' ' + s).trim().length <= maxChars) sbuf = (sbuf ? sbuf + ' ' : '') + s.trim();
+            else { if (sbuf) chunks.push(sbuf); sbuf = s.trim(); }
+          });
+          buf = sbuf;
+        } else {
+          buf = p;
+        }
+      }
+    });
+    if (buf) chunks.push(buf);
+
+    const limited = chunks.slice(0, 35);
+    return limited.map((chunk, i) => {
+      const words = chunk.split(' ');
+      const firstSentence = (chunk.match(/^[^.!?]+[.!?]/) || [words.slice(0, 10).join(' ')])[0];
+      const title = firstSentence.split(' ').slice(0, 8).join(' ').replace(/[,:;—–]+$/, '');
+      if (i % 4 === 2 && words.length >= 12) {
+        const pick = words.find(w => w.length >= 7 && /^[A-Za-z]+$/.test(w)) || words[Math.floor(words.length / 2)];
+        const tpl = chunk.replace(pick, '[[' + pick + ']]');
+        return {
+          id: 'c-' + Date.now() + '-' + i, bookId, type: 'cloze', chapter: 'Section ' + (i + 1),
+          title: 'Active recall · Section ' + (i + 1), clozeTemplate: tpl,
+          context: chunk, note: '', stashes: [], reps: 0, interval: 0, ease: 2.5, due: Date.now()
+        };
+      }
+      if (i % 4 === 1) {
+        return {
+          id: 'c-' + Date.now() + '-' + i, bookId, type: 'quote', chapter: 'Section ' + (i + 1),
+          title: title || 'Highlight ' + (i + 1), body: chunk,
+          highlight: firstSentence.length < chunk.length ? firstSentence : '',
+          context: chunk, note: '', stashes: [], reps: 0, interval: 0, ease: 2.5, due: Date.now()
+        };
+      }
+      return {
+        id: 'c-' + Date.now() + '-' + i, bookId, type: 'idea', chapter: 'Section ' + (i + 1),
+        title: title || 'Key Idea ' + (i + 1), body: chunk, bullets: [],
+        context: chunk, note: '', stashes: [], reps: 0, interval: 0, ease: 2.5, due: Date.now()
+      };
+    });
+  }
+
+  function renderLibrary() {
+    const q = (document.getElementById('librarySearch').value || '').trim().toLowerCase();
+    const grid = document.getElementById('bookGrid');
+    const filtered = state.books.filter(b => {
+      if (!q) return true;
+      if (b.title.toLowerCase().includes(q) || (b.author || '').toLowerCase().includes(q)) return true;
+      return state.cards.some(c => c.bookId === b.id && ((c.title + ' ' + (c.body || '') + ' ' + (c.context || '')).toLowerCase().includes(q)));
+    });
+    if (!filtered.length) {
+      grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--text-muted);">No matching books found. Try another search or upload an excerpt.</div>`;
+      return;
+    }
+    grid.innerHTML = filtered.map(b => {
+      const bCards = state.cards.filter(c => c.bookId === b.id);
+      const due = bCards.filter(c => (c.due || 0) <= Date.now()).length;
+      const mono = (b.title || 'B').slice(0, 1).toUpperCase();
+      return `<div class="book-card">
+        <div class="book-top">
+          <div class="book-cover" style="background:linear-gradient(145deg, ${escHtml(b.color)}, ${escHtml(b.accent || b.color)});">${escHtml(mono)}</div>
+          <div class="book-info">
+            <h3>${escHtml(b.title)}</h3>
+            <div class="author">${escHtml(b.author || 'Personal Import')}</div>
+            <div class="book-stats" style="margin-top:8px;">
+              <span>${bCards.length} cards</span>
+              <span>·</span>
+              <span>${due} due</span>
+            </div>
+          </div>
+        </div>
+        <div class="book-actions">
+          <button class="primary-btn" data-read-book="${escHtml(b.id)}">Read Cards</button>
+          <button class="secondary-btn" style="flex:0 0 auto;color:var(--bad);" data-del-book="${escHtml(b.id)}" title="Remove book">✕</button>
+        </div>
+      </div>`;
+    }).join('');
+
+    grid.querySelectorAll('[data-read-book]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        todayFilter = btn.dataset.readBook;
+        currentIndex = 0;
+        switchTab('today');
+      });
+    });
+    grid.querySelectorAll('[data-del-book]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.delBook;
+        const bk = getBook(id);
+        openModal('Remove book?', `Remove "${bk.title}" and all its generated cards from this device?`, 'Remove', () => {
+          state.books = state.books.filter(b => b.id !== id);
+          state.cards = state.cards.filter(c => c.bookId !== id);
+          if (todayFilter === id) todayFilter = 'all';
+          saveState();
+          renderLibrary();
+          showToast('Book removed');
+        });
+      });
+    });
+  }
+
+  function renderStashes() {
+    const fEl = document.getElementById('stashFilters');
+    let fHtml = `<button class="chip ${stashFilter === 'all' ? 'active' : ''}" data-sf="all">All Saved</button>`;
+    state.stashes.forEach(st => {
+      const cnt = state.cards.filter(c => (c.stashes || []).includes(st.id)).length;
+      fHtml += `<button class="chip ${stashFilter === st.id ? 'active' : ''}" data-sf="${escHtml(st.id)}">${escHtml(st.name)} (${cnt})</button>`;
+    });
+    fEl.innerHTML = fHtml;
+    fEl.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => { stashFilter = btn.dataset.sf; renderStashes(); });
+    });
+
+    const cards = state.cards.filter(c => {
+      if (!c.stashes || !c.stashes.length) return false;
+      return stashFilter === 'all' || c.stashes.includes(stashFilter);
+    });
+    const grid = document.getElementById('stashCardsGrid');
+    if (!cards.length) {
+      grid.innerHTML = `<div class="panel" style="grid-column:1/-1;text-align:center;color:var(--text-muted);">No cards saved here yet. Tap the bookmark icon on any card in Today to stash it.</div>`;
+      return;
+    }
+    grid.innerHTML = cards.map(c => {
+      const bk = getBook(c.bookId);
+      const preview = c.body || (c.clozeTemplate || '').replace(/\[\[(.*?)\]\]/g, '$1') || c.verdict || '';
+      return `<div class="mini-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <span style="font-size:11px;font-weight:700;color:${escHtml(bk.color)};text-transform:uppercase;letter-spacing:0.04em;">${escHtml(bk.title)}</span>
+          <button class="text-btn" data-open-card="${escHtml(c.id)}" style="padding:2px 6px;">Open</button>
+        </div>
+        <h4>${escHtml(c.title)}</h4>
+        <p>${escHtml(preview.slice(0, 150))}${preview.length > 150 ? '…' : ''}</p>
+        ${c.note ? `<div style="font-size:12px;background:var(--bg);padding:8px 10px;border-radius:9px;border-left:2px solid var(--accent);">Note: ${escHtml(c.note)}</div>` : ''}
+      </div>`;
+    }).join('');
+
+    grid.querySelectorAll('[data-open-card]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        todayFilter = 'all';
+        const idx = state.cards.findIndex(c => c.id === btn.dataset.openCard);
+        currentIndex = idx >= 0 ? idx : 0;
+        switchTab('today');
+      });
+    });
+  }
+
+  function renderProfile() {
+    const tg = document.getElementById('themeGrid');
+    tg.innerHTML = THEMES.map(th => `
+      <button class="theme-swatch ${state.settings.theme === th.id ? 'active' : ''}" data-th="${th.id}" style="background:${th.bg};color:${th.fg};">
+        <span class="swatch-circle" style="background:${th.accent};"></span>
+        <span>${th.name}</span>
+      </button>`).join('');
+    tg.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.settings.theme = btn.dataset.th;
+        saveState();
+        applySettings();
+        renderProfile();
+      });
+    });
+
+    document.getElementById('selFont').value = state.settings.font || 'serif';
+    document.getElementById('rangeFontSize').value = state.settings.fontSize || 19;
+    document.getElementById('fontSizeVal').textContent = (state.settings.fontSize || 19) + 'px';
+    document.getElementById('selGoal').value = String([5,10,15,25].includes(Number(state.settings.dailyGoal)) ? state.settings.dailyGoal : 10);
+    document.getElementById('btnToggleRulerSetting').textContent = state.settings.ruler ? 'On' : 'Off';
+    document.getElementById('btnToggleStreak').textContent = state.settings.showStreak ? 'On' : 'Off';
+    document.getElementById('selTtsRate').value = String(state.settings.ttsRate || 0.95);
+    document.getElementById('selTtsPause').value = String(state.settings.ttsPauseMs || 320);
+    applyEngineVisibility();
+
+    const totalRev = Object.values(state.stats.reviewedByDate || {}).reduce((a, b) => a + b, 0);
+    const stashedCnt = state.cards.filter(c => c.stashes && c.stashes.length).length;
+    document.getElementById('statTiles').innerHTML = `
+      <div class="stat-tile"><div class="num">${state.cards.length}</div><div class="cap">Total Cards</div></div>
+      <div class="stat-tile"><div class="num">${totalRev}</div><div class="cap">Reviews</div></div>
+      <div class="stat-tile"><div class="num">${stashedCnt}</div><div class="cap">Stashed</div></div>`;
+
+    // Inline SVG 7-day bar chart
+    const days = [];
+    for (let i = -6; i <= 0; i++) {
+      const k = todayStr(i);
+      const label = new Date(k + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2);
+      days.push({ label, val: state.stats.reviewedByDate[k] || 0 });
+    }
+    const maxV = Math.max(4, ...days.map(d => d.val), Number(state.settings.dailyGoal) || 8);
+    const bars = days.map((d, i) => {
+      const x = 16 + i * 44;
+      const h = Math.max(4, (d.val / maxV) * 86);
+      const y = 100 - h;
+      const fill = d.val > 0 ? 'var(--accent)' : 'var(--surface-alt)';
+      return `<rect x="${x}" y="${y}" width="26" height="${h}" rx="6" fill="${fill}"/>
+              <text x="${x + 13}" y="116" text-anchor="middle" font-size="10.5" fill="var(--text-muted)">${d.label}</text>
+              ${d.val > 0 ? `<text x="${x + 13}" y="${y - 4}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--text)">${d.val}</text>` : ''}`;
+    }).join('');
+    document.getElementById('activityChart').innerHTML =
+      `<svg viewBox="0 0 330 126" style="width:100%;height:auto;display:block;">${bars}</svg>`;
+  }
+
+  function openModal(title, desc, confirmLabel, onConfirm) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalDesc').textContent = desc;
+    document.getElementById('modalConfirm').textContent = confirmLabel;
+    activeModalConfirm = onConfirm;
+    document.getElementById('modalBackdrop').classList.add('open');
+  }
+
+  function switchTab(tab) {
+    activeTab = tab;
+    stopSpeech();
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + tab));
+    document.querySelectorAll('#sideNav button, #bottomNav button').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    if (tab === 'today') renderToday();
+    if (tab === 'library') renderLibrary();
+    if (tab === 'stashes') renderStashes();
+    if (tab === 'profile') renderProfile();
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  // Event bindings
+  document.querySelectorAll('#sideNav button, #bottomNav button').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+  document.getElementById('btnPrev').addEventListener('click', () => { if (currentIndex > 0) { stopSpeech(); currentIndex--; renderToday(); } });
+  document.getElementById('btnNext').addEventListener('click', () => { const d = getDeck(); if (currentIndex < d.length - 1) { stopSpeech(); currentIndex++; renderToday(); } });
+  document.getElementById('btnUndo').addEventListener('click', undoLast);
+
+  document.getElementById('btnRulerTop').addEventListener('click', () => {
+    state.settings.ruler = !state.settings.ruler;
+    saveState();
+    applySettings();
+    if (activeTab === 'profile') renderProfile();
+  });
+  document.getElementById('btnThemeCycle').addEventListener('click', () => {
+    const idx = THEMES.findIndex(t => t.id === state.settings.theme);
+    state.settings.theme = THEMES[(idx + 1) % THEMES.length].id;
+    saveState();
+    applySettings();
+    if (activeTab === 'profile') renderProfile();
+    showToast('Theme: ' + THEMES[(idx + 1) % THEMES.length].name);
+  });
+
+  // Importer
+  document.getElementById('btnToggleImporter').addEventListener('click', () => {
+    const p = document.getElementById('importPanel');
+    p.style.display = p.style.display === 'none' ? 'block' : 'none';
+  });
+  document.getElementById('btnCancelImport').addEventListener('click', () => {
+    document.getElementById('importPanel').style.display = 'none';
+  });
+  document.getElementById('fileUploadInput').addEventListener('change', async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const status = document.getElementById('uploadStatus');
+    const titleEl = document.getElementById('impTitle');
+    if (!titleEl.value) titleEl.value = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+    status.textContent = 'Reading ' + file.name + ' locally...';
+    try {
+      let text = '';
+      if (/\.epub$/i.test(file.name)) {
+        text = await extractTextFromEpub(file);
+      } else {
+        text = await file.text();
+        if (/\.html?$/i.test(file.name)) {
+          const doc = new DOMParser().parseFromString(text, 'text/html');
+          text = doc.body ? doc.body.textContent : text;
+        }
+      }
+      document.getElementById('impText').value = text.slice(0, 60000);
+      status.textContent = `Loaded ${text.length.toLocaleString()} chars offline. Click "Convert to Reading Cards".`;
+    } catch (err) {
+      status.textContent = 'Could not parse file: ' + err.message;
+    }
+    e.target.value = '';
+  });
+  document.getElementById('btnGenerateCards').addEventListener('click', () => {
+    const title = (document.getElementById('impTitle').value || '').trim();
+    const author = (document.getElementById('impAuthor').value || '').trim();
+    const text = (document.getElementById('impText').value || '').trim();
+    const maxChars = Number(document.getElementById('impChunkSize').value) || 420;
+    if (!title || text.length < 60) {
+      showToast('Add a title and at least one paragraph of text.');
+      return;
+    }
+    const palette = [['#2F5D50', '#4D8A78'], ['#7A4B2A', '#AA6E44'], ['#2D5C8A', '#5287BA'], ['#5B4B7A', '#8570AA'], ['#6C4A4A', '#9A6C6C']];
+    const [color, accent] = palette[state.books.length % palette.length];
+    const bookId = 'b-' + Date.now();
+    const newCards = chunkTextIntoCards(bookId, text, maxChars);
+    if (!newCards.length) { showToast('Text was too short to chunk.'); return; }
+    state.books.unshift({ id: bookId, title, author: author || 'Personal Import', color, accent, addedAt: Date.now() });
+    state.cards = newCards.concat(state.cards);
+    saveState();
+    document.getElementById('impTitle').value = '';
+    document.getElementById('impAuthor').value = '';
+    document.getElementById('impText').value = '';
+    document.getElementById('importPanel').style.display = 'none';
+    todayFilter = bookId;
+    currentIndex = 0;
+    showToast(`Created ${newCards.length} cards from "${title}"`);
+    switchTab('today');
+  });
+
+  document.getElementById('librarySearch').addEventListener('input', renderLibrary);
+
+  // Stash creation & JSON Export/Import
+  document.getElementById('btnCreateStash').addEventListener('click', () => {
+    const name = (document.getElementById('newStashName').value || '').trim();
+    if (!name) return;
+    state.stashes.push({ id: 'st-' + Date.now(), name });
+    document.getElementById('newStashName').value = '';
+    saveState();
+    renderStashes();
+    showToast('Created stash "' + name + '"');
+  });
+  document.getElementById('btnExportJson').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'folio-library-' + todayStr() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('Exported portable JSON pack');
+  });
+  document.getElementById('btnImportJsonTrigger').addEventListener('click', () => document.getElementById('jsonImportInput').click());
+  document.getElementById('jsonImportInput').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (!Array.isArray(data.books) || !Array.isArray(data.cards)) throw new Error('Invalid Folio JSON format');
+      const existingB = new Set(state.books.map(b => b.id));
+      const existingC = new Set(state.cards.map(c => c.id));
+      let added = 0;
+      data.books.forEach(b => { if (!existingB.has(b.id)) state.books.push(b); });
+      data.cards.forEach(c => { if (!existingC.has(c.id)) { state.cards.push(c); added++; } });
+      saveState();
+      renderStashes();
+      showToast(`Imported ${added} new cards`);
+    } catch (err) {
+      showToast('Import failed: ' + err.message);
+    }
+    e.target.value = '';
+  });
+
+  // Settings controls
+  document.getElementById('selFont').addEventListener('change', e => { state.settings.font = e.target.value; saveState(); applySettings(); });
+  document.getElementById('rangeFontSize').addEventListener('input', e => {
+    state.settings.fontSize = Number(e.target.value);
+    document.getElementById('fontSizeVal').textContent = e.target.value + 'px';
+    saveState();
+    applySettings();
+  });
+  document.getElementById('selGoal').addEventListener('change', e => { state.settings.dailyGoal = Number(e.target.value); saveState(); renderGoalRing(); });
+  document.getElementById('btnToggleRulerSetting').addEventListener('click', () => { state.settings.ruler = !state.settings.ruler; saveState(); applySettings(); renderProfile(); });
+  document.getElementById('btnToggleStreak').addEventListener('click', () => { state.settings.showStreak = !state.settings.showStreak; saveState(); renderGoalRing(); renderProfile(); });
+  document.getElementById('selTtsRate').addEventListener('change', e => { state.settings.ttsRate = Number(e.target.value); saveState(); });
+  document.getElementById('selTtsPause').addEventListener('change', e => { state.settings.ttsPauseMs = Number(e.target.value); saveState(); });
+  document.getElementById('selVoice').addEventListener('change', e => {
+    state.settings.voiceName = e.target.value;
+    saveState();
+    populateVoiceSelects();
+    showToast('Voice updated');
+  });
+  document.getElementById('btnRefreshVoices').addEventListener('click', () => {
+    refreshVoices();
+    showToast(`Found ${availableVoices.length} voices`);
+  });
+  document.getElementById('btnPreviewVoice').addEventListener('click', () => {
+    stopSpeech();
+    const v = getSelectedVoice();
+    const u = new SpeechSynthesisUtterance('Every clear idea deserves room to breathe. Take one card at a time.');
+    if (v) u.voice = v;
+    u.rate = Number(state.settings.ttsRate) || 0.95;
+    try { window.speechSynthesis.speak(u); } catch (err) {}
+  });
+  if ('speechSynthesis' in window) {
+    refreshVoices();
+    if (typeof window.speechSynthesis.addEventListener === 'function') {
+      window.speechSynthesis.addEventListener('voiceschanged', refreshVoices);
+    } else {
+      window.speechSynthesis.onvoiceschanged = refreshVoices;
+    }
+  }
+  document.getElementById('btnResetModal').addEventListener('click', () => {
+    openModal('Reset local library?', 'This restores the three starter books and clears local progress, notes, and custom stashes.', 'Reset Data', () => {
+      state = createSeedState();
+      undoStack = [];
+      clozeRevealed = {};
+      answeredCards = {};
+      todayFilter = 'all';
+      currentIndex = 0;
+      saveState();
+      applySettings();
+      renderProfile();
+      showToast('Restored starter library');
+    });
+  });
+
+  // Modal controls
+  document.getElementById('modalCancel').addEventListener('click', () => document.getElementById('modalBackdrop').classList.remove('open'));
+  document.getElementById('modalConfirm').addEventListener('click', () => {
+    document.getElementById('modalBackdrop').classList.remove('open');
+    if (activeModalConfirm) activeModalConfirm();
+    activeModalConfirm = null;
+  });
+
+  // Keyboard navigation
+  document.addEventListener('keydown', e => {
+    if (activeTab !== 'today' || e.target.closest('input, textarea, select')) return;
+    const deck = getDeck();
+    const card = deck[currentIndex];
+    if (e.key === 'ArrowRight') { if (currentIndex < deck.length - 1) { currentIndex++; renderToday(); } }
+    else if (e.key === 'ArrowLeft') { if (currentIndex > 0) { currentIndex--; renderToday(); } }
+    else if (e.key === ' ' && card && card.type === 'cloze') {
+      e.preventDefault();
+      const total = (card.clozeTemplate.match(/\[\[(.*?)\]\]/g) || []).length;
+      clozeRevealed[card.id] = clozeRevealed[card.id] || {};
+      const allOpen = Object.keys(clozeRevealed[card.id]).length >= total && Object.values(clozeRevealed[card.id]).every(Boolean);
+      for (let i = 0; i < total; i++) clozeRevealed[card.id][i] = !allOpen;
+      renderToday();
+    } else if ((e.key === 'u' || e.key === 'U') && undoStack.length) {
+      undoLast();
+    } else if ((e.key === 'r' || e.key === 'R') && card) {
+      speakCard(card);
+    } else if (['1','2','3','4'].includes(e.key) && card) {
+      rateCard(card.id, Number(e.key));
+    }
+  });
+
+  // Kokoro & Engine settings bindings
+  document.querySelectorAll('#engineTabs button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopSpeech();
+      state.settings.ttsEngine = btn.dataset.eng;
+      saveState();
+      applyEngineVisibility();
+      if (activeTab === 'today') renderToday();
+      showToast(btn.dataset.eng === 'kokoro' ? 'Neural Kokoro-82M active' : 'System browser voice active');
+    });
+  });
+  document.getElementById('selKokoroVoice').addEventListener('change', e => {
+    state.settings.kokoroVoice = e.target.value;
+    saveState();
+    populateKokoroVoiceSelects();
+    showToast('Neural narrator updated');
+  });
+  document.getElementById('btnLoadKokoro').addEventListener('click', () => {
+    kokoroLoading = true;
+    updateKokoroUI('Starting Kokoro-82M download (~90 MB)...', 5);
+    ensureKokoroWorker().postMessage({ type: 'load' });
+  });
+  document.getElementById('btnPreviewKokoro').addEventListener('click', async () => {
+    stopSpeech();
+    try {
+      showToast('Generating neural voice sample...');
+      const blob = await synthesizeWithKokoro('Every clear idea deserves room to breathe. Take one card at a time.', state.settings.kokoroVoice || 'af_heart', Number(state.settings.ttsRate) || 0.95);
+      activeAudioUrl = URL.createObjectURL(blob);
+      activeAudioEl = new Audio(activeAudioUrl);
+      activeAudioEl.play();
+    } catch (err) {
+      showToast('Preview failed: ' + err.message);
+    }
+  });
+
+  // Register offline PWA Service Worker
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  // Boot
+  applySettings();
+  applyEngineVisibility();
+  renderToday();
+})();
+</script>
+</body>
+</html>

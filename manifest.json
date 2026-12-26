@@ -1,0 +1,19 @@
+{
+  "name": "Folio — Offline Book-Card Reader",
+  "short_name": "Folio",
+  "description": "Turn EPUBs and book excerpts into bite-sized reading cards with offline Kokoro-82M neural read-aloud and spaced repetition.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F6F3ED",
+  "theme_color": "#2F5D50",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
