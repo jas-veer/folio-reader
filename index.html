@@ -9,6 +9,9 @@
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Serif+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
 :root {
   --bg: #F6F3ED;
@@ -24,8 +27,8 @@
   --bad: #A63A3A;
   --easy: #2D5C8A;
   --shadow: 0 18px 45px -20px rgba(31, 29, 26, 0.18), 0 2px 6px rgba(31, 29, 26, 0.05);
-  --card-font: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, serif;
-  --ui-font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --card-font: "Iowan Old Style", Georgia, "Palatino Linotype", "Noto Serif Devanagari", "Kohinoor Devanagari", "Mangal", serif;
+  --ui-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", Helvetica, Arial, sans-serif;
   --card-size: 19px;
   --card-lh: 1.56;
   --radius: 22px;
@@ -75,8 +78,8 @@ html[data-theme="night"] {
   --shadow: 0 24px 52px -18px rgba(0, 0, 0, 0.65), 0 2px 8px rgba(0, 0, 0, 0.35);
 }
 
-html[data-font="sans"] { --card-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-html[data-font="wide"] { --card-font: Verdana, "Trebuchet MS", system-ui, sans-serif; }
+html[data-font="sans"] { --card-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", sans-serif; }
+html[data-font="wide"] { --card-font: Verdana, "Trebuchet MS", "Noto Sans Devanagari", "Kohinoor Devanagari", "Nirmala UI", sans-serif; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; }
@@ -91,8 +94,11 @@ body {
 }
 
 button, input, textarea, select {
-  font-family: inherit;
+  font-family: var(--ui-font);
   color: inherit;
+}
+input[type="text"], input:not([type]), textarea {
+  font-family: "Noto Sans Devanagari", "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 button {
   cursor: pointer;
@@ -1138,7 +1144,8 @@ body.ruler-on .ruler-band { display: block; }
         <span>Folio</span>
       </div>
       <div class="top-actions">
-        <span class="pill-badge" title="Works with zero internet connection"><span class="dot"></span> Offline</span>
+        <span class="pill-badge" id="offlineBadge" title="Works with zero internet connection"><span class="dot"></span> Offline</span>
+        <button class="icon-btn" id="btnLangToggle" style="width:auto;padding:0 10px;font-size:12px;font-weight:700;" title="Switch app language (English / हिन्दी)">EN / हिं</button>
         <button class="icon-btn" id="btnRulerTop" title="Toggle Reading Ruler">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 8v3M12 8v4M17 8v3"/></svg>
         </button>
@@ -1172,7 +1179,7 @@ body.ruler-on .ruler-band { display: block; }
             <button class="text-btn" id="btnPrev">← Previous</button>
             <span id="deckCounter">0 / 0</span>
             <div style="display:flex;gap:4px;">
-              <button class="text-btn" id="btnUndo" disabled>↶ Undo</button>
+              <button class="text-btn" id="btnUndo" disabled>↩ Undo</button>
               <button class="text-btn" id="btnNext">Next →</button>
             </div>
           </div>
@@ -1269,7 +1276,18 @@ body.ruler-on .ruler-band { display: block; }
 
           <div class="setting-row" style="margin-top:14px;">
             <div class="setting-label">
-              <strong>Card Typeface</strong>
+              <strong id="lblAppLang">App Language</strong>
+              <span id="lblAppLangHint">Switch interface between English and हिन्दी</span>
+            </div>
+            <select class="field-input" id="selUiLang" style="width:155px;">
+              <option value="en">English</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-label">
+              <strong id="lblTypeface">Card Typeface</strong>
               <span>Editorial serif, clean sans, or wide-legible</span>
             </div>
             <select class="field-input" id="selFont" style="width:155px;">
@@ -1561,7 +1579,8 @@ body.ruler-on .ruler-band { display: block; }
         ttsPauseMs: 320,
         voiceName: '',
         ttsEngine: 'kokoro',
-        kokoroVoice: 'af_heart'
+        kokoroVoice: 'af_heart',
+        uiLang: 'en'
       },
       stats: {
         reviewedByDate: {},
@@ -1613,6 +1632,153 @@ body.ruler-on .ruler-band { display: block; }
 
   function escHtml(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  const I18N = {
+    en: {
+      offline: 'Offline',
+      navToday: 'Today',
+      navLibrary: 'Library',
+      navStashes: 'Stashes',
+      navProfile: 'Settings & Stats',
+      navProfileShort: 'Settings',
+      todayTitle: 'Daily Reading Deck',
+      todaySub: 'Bite-sized cards ready for offline review.',
+      libraryTitle: 'Your Library',
+      librarySub: 'Import EPUB, Markdown, or text excerpts—Folio chunks them into cards right in your browser.',
+      addBookBtn: '+ Add Book / Excerpt',
+      searchPlaceholder: 'Search books, authors, or card text...',
+      stashesTitle: 'Stashes',
+      stashesSub: 'Curate your favorite insights and share portable JSON packs with friends offline.',
+      importJson: 'Import JSON',
+      exportJson: 'Export Pack (.json)',
+      createStash: '+ Create Stash',
+      newStashPh: 'New stash name (e.g., Leadership)',
+      settingsTitle: 'Settings & Stats',
+      settingsSub: 'Tune eye comfort, reading measure, and daily goals—all saved locally on this device.',
+      readingThemes: 'Reading Comfort & Themes',
+      appLang: 'App Language',
+      appLangHint: 'Switch interface between English and हिन्दी',
+      typeface: 'Card Typeface',
+      retention: 'Retention Snapshot',
+      readCards: 'Read Cards',
+      prev: '← Previous',
+      next: 'Next →',
+      undo: '↩ Undo',
+      sourcePassage: 'Source Passage',
+      personalNote: 'Personal Note',
+      notePh: 'Add a reflection, example, or takeaway...',
+      readerVoice: 'Reader Voice',
+      stashesLabel: 'Stashes',
+      again: 'Again', hard: 'Hard', good: 'Good', easy: 'Easy',
+      convertBtn: 'Convert to Reading Cards',
+      cancel: 'Cancel',
+      skipBoiler: 'Skip front/back matter, legal notices & OCR disclaimers',
+      titlePh: 'Book title (e.g., Meditations)',
+      authorPh: 'Author (optional)',
+      pastePh: 'Paste one or more paragraphs from a book or article here. Folio will automatically turn them into Idea, Quote, and Cloze recall cards...'
+    },
+    hi: {
+      offline: 'ऑफ़लाइन',
+      navToday: 'आज',
+      navLibrary: 'पुस्तकालय',
+      navStashes: 'संग्रह',
+      navProfile: 'सेटिंग्स और आँकड़े',
+      navProfileShort: 'सेटिंग्स',
+      todayTitle: 'दैनिक अध्ययन डेक',
+      todaySub: 'ऑफ़लाइन रिव्यू के लिए तैयार छोटे पठन कार्ड।',
+      libraryTitle: 'आपका पुस्तकालय',
+      librarySub: 'EPUB, Markdown या टेक्स्ट जोड़ें—फ़ोलियो इन्हें तुरंत कार्ड में बदल देगा।',
+      addBookBtn: '+ पुस्तक / अंश जोड़ें',
+      searchPlaceholder: 'पुस्तक, लेखक या कार्ड खोजें...',
+      stashesTitle: 'संग्रह',
+      stashesSub: 'अपने पसंदीदा विचार सहेजें और दोस्तों के साथ JSON पैक साझा करें।',
+      importJson: 'JSON आयात करें',
+      exportJson: 'पैक निर्यात करें (.json)',
+      createStash: '+ नया संग्रह',
+      newStashPh: 'नए संग्रह का नाम (जैसे: नेतृत्व)',
+      settingsTitle: 'सेटिंग्स और आँकड़े',
+      settingsSub: 'आँखों का आराम, फ़ॉन्ट और दैनिक लक्ष्य चुनें—सब यहीं सुरक्षित रहता है।',
+      readingThemes: 'पठन आराम और थीम',
+      appLang: 'ऐप की भाषा',
+      appLangHint: 'इंटरफ़ेस को English और हिन्दी के बीच बदलें',
+      typeface: 'कार्ड फ़ॉन्ट',
+      retention: 'अध्ययन सारांश',
+      readCards: 'कार्ड पढ़ें',
+      prev: '← पिछला',
+      next: 'अगला →',
+      undo: '↩ पूर्ववत',
+      sourcePassage: 'मूल अंश',
+      personalNote: 'व्यक्तिगत नोट',
+      notePh: 'अपना विचार, उदाहरण या टिप्पणी लिखें...',
+      readerVoice: 'वाचक आवाज़',
+      stashesLabel: 'संग्रह',
+      again: 'फिर से', hard: 'कठिन', good: 'अच्छा', easy: 'आसान',
+      convertBtn: 'पठन कार्ड में बदलें',
+      cancel: 'रद्द करें',
+      skipBoiler: 'प्रारंभिक/अंतिम पृष्ठ, कानूनी सूचनाएँ व OCR अस्वीकरण हटाएँ',
+      titlePh: 'पुस्तक का नाम (जैसे: भगवद्गीता)',
+      authorPh: 'लेखक (वैकल्पिक)',
+      pastePh: 'यहाँ किसी पुस्तक या लेख के अनुच्छेद पेस्ट करें। फ़ोलियो इन्हें मुख्य विचार, उद्धरण और रिक्त-स्थान कार्ड में बदल देगा...'
+    }
+  };
+
+  function tr(key) {
+    const lang = state.settings.uiLang === 'hi' ? 'hi' : 'en';
+    return (I18N[lang] && I18N[lang][key]) || I18N.en[key] || key;
+  }
+
+  function applyUiLanguage() {
+    const isHi = state.settings.uiLang === 'hi';
+    document.documentElement.setAttribute('lang', isHi ? 'hi' : 'en');
+    const setTxt = (sel, txt) => { const el = document.querySelector(sel); if (el) el.textContent = txt; };
+    const setPh = (id, txt) => { const el = document.getElementById(id); if (el) el.placeholder = txt; };
+
+    const ob = document.getElementById('offlineBadge');
+    if (ob) ob.innerHTML = `<span class="dot"></span> ${tr('offline')}`;
+    const lb = document.getElementById('btnLangToggle');
+    if (lb) lb.textContent = isHi ? 'EN' : 'हिन्दी';
+
+    const sideMap = { today: 'navToday', library: 'navLibrary', stashes: 'navStashes', profile: 'navProfile' };
+    document.querySelectorAll('#sideNav button').forEach(btn => {
+      const key = sideMap[btn.dataset.tab];
+      const svg = btn.querySelector('svg');
+      if (key && svg) { btn.innerHTML = svg.outerHTML + ' ' + tr(key); }
+    });
+    const botMap = { today: 'navToday', library: 'navLibrary', stashes: 'navStashes', profile: 'navProfileShort' };
+    document.querySelectorAll('#bottomNav button').forEach(btn => {
+      const key = botMap[btn.dataset.tab];
+      const svg = btn.querySelector('svg');
+      if (key && svg) { btn.innerHTML = svg.outerHTML + ' ' + tr(key); }
+    });
+
+    setTxt('#view-today .greeting h1', tr('todayTitle'));
+    setTxt('#todaySubtitle', tr('todaySub'));
+    setTxt('#view-library .section-head h1', tr('libraryTitle'));
+    setTxt('#view-library .section-head p', tr('librarySub'));
+    setTxt('#btnToggleImporter', tr('addBookBtn'));
+    setPh('librarySearch', tr('searchPlaceholder'));
+    setTxt('#view-stashes .section-head h1', tr('stashesTitle'));
+    setTxt('#view-stashes .section-head p', tr('stashesSub'));
+    setTxt('#btnImportJsonTrigger', tr('importJson'));
+    setTxt('#btnExportJson', tr('exportJson'));
+    setTxt('#btnCreateStash', tr('createStash'));
+    setPh('newStashName', tr('newStashPh'));
+    setTxt('#view-profile .section-head h1', tr('settingsTitle'));
+    setTxt('#view-profile .section-head p', tr('settingsSub'));
+    setTxt('#lblAppLang', tr('appLang'));
+    setTxt('#lblAppLangHint', tr('appLangHint'));
+    setTxt('#lblTypeface', tr('typeface'));
+    setTxt('#btnPrev', tr('prev'));
+    setTxt('#btnNext', tr('next'));
+    setTxt('#btnUndo', tr('undo'));
+    setTxt('#btnGenerateCards', tr('convertBtn'));
+    setTxt('#btnCancelImport', tr('cancel'));
+    setPh('impTitle', tr('titlePh'));
+    setPh('impAuthor', tr('authorPh'));
+    setPh('impText', tr('pastePh'));
+    const selLang = document.getElementById('selUiLang');
+    if (selLang) selLang.value = isHi ? 'hi' : 'en';
   }
 
   function applySettings() {
@@ -2201,7 +2367,7 @@ body.ruler-on .ruler-band { display: block; }
       const ans = answeredCards[card.id];
       bodyHtml += `<div class="choice-grid">
         <button class="choice-btn ${ans !== undefined ? (card.answer === true ? 'correct' : (ans === true ? 'incorrect' : 'dimmed')) : ''}" data-ht="true" ${ans !== undefined ? 'disabled' : ''}><span>True</span><span>✓</span></button>
-        <button class="choice-btn ${ans !== undefined ? (card.answer === false ? 'correct' : (ans === false ? 'incorrect' : 'dimmed')) : ''}" data-ht="false" ${ans !== undefined ? 'disabled' : ''}><span>Myth</span><span>✕</span></button>
+        <button class="choice-btn ${ans !== undefined ? (card.answer === false ? 'correct' : (ans === false ? 'incorrect' : 'dimmed')) : ''}" data-ht="false" ${ans !== undefined ? 'disabled' : ''}><span>Myth</span><span>×</span></button>
       </div>`;
       if (ans !== undefined) {
         const vHtml = splitSentences(card.verdict).map(st => wrapSeg(escHtml(st))).join(' ');
@@ -2251,10 +2417,10 @@ body.ruler-on .ruler-band { display: block; }
 
     // Rating Bar
     srsWrap.innerHTML = `<div class="srs-bar">
-      <button class="srs-btn" data-q="1"><span class="lbl">Again</span><span class="ivl">${formatInterval(previewNextInterval(card, 1))}</span></button>
-      <button class="srs-btn" data-q="2"><span class="lbl">Hard</span><span class="ivl">${formatInterval(previewNextInterval(card, 2))}</span></button>
-      <button class="srs-btn" data-q="3"><span class="lbl">Good</span><span class="ivl">${formatInterval(previewNextInterval(card, 3))}</span></button>
-      <button class="srs-btn" data-q="4"><span class="lbl">Easy</span><span class="ivl">${formatInterval(previewNextInterval(card, 4))}</span></button>
+      <button class="srs-btn" data-q="1"><span class="lbl">${tr('again')}</span><span class="ivl">${formatInterval(previewNextInterval(card, 1))}</span></button>
+      <button class="srs-btn" data-q="2"><span class="lbl">${tr('hard')}</span><span class="ivl">${formatInterval(previewNextInterval(card, 2))}</span></button>
+      <button class="srs-btn" data-q="3"><span class="lbl">${tr('good')}</span><span class="ivl">${formatInterval(previewNextInterval(card, 3))}</span></button>
+      <button class="srs-btn" data-q="4"><span class="lbl">${tr('easy')}</span><span class="ivl">${formatInterval(previewNextInterval(card, 4))}</span></button>
     </div>`;
 
     srsWrap.querySelectorAll('.srs-btn').forEach(btn => {
@@ -2342,18 +2508,18 @@ body.ruler-on .ruler-band { display: block; }
     // Inspector Panel
     insp.innerHTML = `
       <div>
-        <h3>Source Passage</h3>
+        <h3>${tr('sourcePassage')}</h3>
         <div class="context-box" style="margin-top:8px;">
           ${escHtml(card.context || card.body || card.title)}
           <div class="context-source">${escHtml(book.title)} · ${escHtml(card.chapter || 'Excerpt')}</div>
         </div>
       </div>
       <div>
-        <h3>Personal Note</h3>
-        <textarea class="note-area" id="inspectorNote" style="margin-top:8px;" placeholder="Add a reflection, example, or takeaway...">${escHtml(card.note || '')}</textarea>
+        <h3>${tr('personalNote')}</h3>
+        <textarea class="note-area" id="inspectorNote" style="margin-top:8px;" placeholder="${escHtml(tr('notePh'))}">${escHtml(card.note || '')}</textarea>
       </div>
       <div>
-        <h3>Reader Voice</h3>
+        <h3>${tr('readerVoice')}</h3>
         <div class="voice-row">
           <select class="field-input" id="inspVoiceSel" style="flex:1;min-width:0;"></select>
           <button class="secondary-btn" id="btnInspPreview" style="padding:8px 10px;" title="Preview voice">▶</button>
@@ -2468,10 +2634,21 @@ body.ruler-on .ruler-band { display: block; }
         continue;
       }
       const doc = new DOMParser().parseFromString(html, 'text/html');
-      doc.querySelectorAll('script, style, nav').forEach(n => n.remove());
-      const txt = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim();
-      const minLen = skipBoiler ? 280 : 140;
-      if (txt.length > minLen && !(skipBoiler && isBoilerplateParagraph(txt))) parts.push(txt);
+      doc.querySelectorAll('script, style, nav, footer, header').forEach(n => n.remove());
+      const blockEls = Array.from(doc.querySelectorAll('p, li, blockquote, h1, h2, h3'));
+      let paras = [];
+      if (blockEls.length) {
+        paras = blockEls.map(el => (el.textContent || '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+      } else {
+        const rawTxt = (doc.body ? doc.body.textContent : '').replace(/\s+/g, ' ').trim();
+        if (rawTxt) paras = [rawTxt];
+      }
+      if (skipBoiler) {
+        paras = paras.filter(p => p.length > 35 && !isBoilerplateParagraph(p));
+      }
+      const joined = paras.join('\n\n').trim();
+      const minLen = skipBoiler ? 220 : 120;
+      if (joined.length >= minLen) parts.push(joined);
     }
     return parts.join('\n\n');
   }
@@ -2610,7 +2787,7 @@ body.ruler-on .ruler-band { display: block; }
         </div>
         <div class="book-actions">
           <button class="primary-btn" data-read-book="${escHtml(b.id)}">Read Cards</button>
-          <button class="secondary-btn" style="flex:0 0 auto;color:var(--bad);" data-del-book="${escHtml(b.id)}" title="Remove book">✕</button>
+          <button class="secondary-btn" style="flex:0 0 auto;color:var(--bad);" data-del-book="${escHtml(b.id)}" title="Remove book"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
         </div>
       </div>`;
     }).join('');
@@ -3029,7 +3206,28 @@ body.ruler-on .ruler-band { display: block; }
   }
 
   // Boot
+  document.getElementById('btnLangToggle').addEventListener('click', () => {
+    state.settings.uiLang = state.settings.uiLang === 'hi' ? 'en' : 'hi';
+    saveState();
+    applyUiLanguage();
+    if (activeTab === 'today') renderToday();
+    if (activeTab === 'library') renderLibrary();
+    if (activeTab === 'stashes') renderStashes();
+    if (activeTab === 'profile') renderProfile();
+    showToast(state.settings.uiLang === 'hi' ? 'भाषा: हिन्दी' : 'Language: English');
+  });
+  document.getElementById('selUiLang').addEventListener('change', e => {
+    state.settings.uiLang = e.target.value;
+    saveState();
+    applyUiLanguage();
+    if (activeTab === 'today') renderToday();
+    if (activeTab === 'library') renderLibrary();
+    if (activeTab === 'stashes') renderStashes();
+    if (activeTab === 'profile') renderProfile();
+  });
+
   applySettings();
+  applyUiLanguage();
   applyEngineVisibility();
   renderToday();
 })();
