@@ -85,6 +85,7 @@ html[data-font="wide"] { --card-font: Verdana, "Trebuchet MS", "Noto Sans Devana
 html[lang="hi"], html[lang="hi"] body, html[lang="hi"] button, html[lang="hi"] input, html[lang="hi"] textarea, html[lang="hi"] select {
   font-family: "Noto Sans Devanagari", "Kohinoor Devanagari", "Devanagari Sangam MN", "Nirmala UI", sans-serif !important;
 }
+.card-quote.is-indic, .card-quote.is-indic * { font-style: normal !important; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; height: 100%; }
@@ -1847,6 +1848,18 @@ body.ruler-on .ruler-band { display: block; }
   let kokoroPending = {};
   let activeAudioEl = null;
   let activeAudioUrl = null;
+  let unlockedAudio = null;
+
+  function unlockSafariAudio() {
+    if (!unlockedAudio) unlockedAudio = new Audio();
+    try {
+      // Tiny silent WAV pulse inside the click gesture so Safari permits async playback after neural synthesis
+      unlockedAudio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=';
+      const p = unlockedAudio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (e) {}
+    return unlockedAudio;
+  }
 
   function updateHindiUI(text, progressPct) {
     const st = document.getElementById('hindiStatusText');
@@ -2025,11 +2038,32 @@ body.ruler-on .ruler-band { display: block; }
     }
   }
 
+  function isIndicText(text) {
+    return /[\u0900-\u097F]/.test(String(text || ''));
+  }
+
   function splitSentences(text) {
     const cleaned = String(text || '').replace(/\s+/g, ' ').trim();
     if (!cleaned) return [];
-    const matches = cleaned.match(/[^.!?]+[.!?]+(?:\s|$)|[^.!?]+$/g);
-    return (matches || [cleaned]).map(s => s.trim()).filter(Boolean);
+    const raw = cleaned.match(/[^.!?।॥]+[.!?।॥]+(?:\s|$)|[^.!?।॥]+$/g) || [cleaned];
+    const out = [];
+    raw.forEach(part => {
+      const t = part.trim();
+      if (!t) return;
+      // Keep TTS chunks under ~200 chars by splitting very long sentences at commas/semicolons
+      if (t.length > 210) {
+        const subs = t.split(/(?<=[,;:\-—–])\s+/);
+        let buf = '';
+        subs.forEach(sub => {
+          if ((buf + ' ' + sub).trim().length <= 185) buf = (buf ? buf + ' ' : '') + sub;
+          else { if (buf) out.push(buf.trim()); buf = sub; }
+        });
+        if (buf) out.push(buf.trim());
+      } else {
+        out.push(t);
+      }
+    });
+    return out;
   }
 
   function getCardSpeechSegments(card) {
@@ -2071,7 +2105,7 @@ body.ruler-on .ruler-band { display: block; }
     ttsSessionId++;
     clearTimeout(ttsPauseTimer);
     ttsPauseTimer = null;
-    if (activeAudioEl) { try { activeAudioEl.pause(); activeAudioEl.src = ''; } catch (e) {} activeAudioEl = null; }
+    if (activeAudioEl) { try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch (e) {} activeAudioEl = null; }
     if (activeAudioUrl) { try { URL.revokeObjectURL(activeAudioUrl); } catch (e) {} activeAudioUrl = null; }
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     speaking = false;
@@ -2097,8 +2131,12 @@ body.ruler-on .ruler-band { display: block; }
 
     if ((state.settings.ttsEngine || 'kokoro') === 'kokoro') {
       const kVoice = state.settings.kokoroVoice || 'af_heart';
-      if (!kokoroReady) {
-        showToast('Loading Kokoro-82M neural voice (cached offline after first download)...');
+      const player = unlockSafariAudio();
+      const hasHindiCard = segs.some(sg => isIndicText(sg.text));
+      if (hasHindiCard && !hindiReady) {
+        showToast('Loading Hindi MMS-TTS voice...');
+      } else if (!hasHindiCard && !kokoroReady) {
+        showToast('Loading Kokoro-82M neural voice...');
       }
       const playKokoroSeq = async (i) => {
         if (mySession !== ttsSessionId) return;
@@ -2108,32 +2146,38 @@ body.ruler-on .ruler-band { display: block; }
           renderToday();
           return;
         }
+        const segText = String(segs[i].text || '').replace(/^[\s\d.,;:\/\\|\[\]()।॥\-]+$/, '').trim();
+        if (!segText) { playKokoroSeq(i + 1); return; }
+        const segIsHi = isIndicText(segText);
         highlightActiveSegment(i);
         const statusEl = document.getElementById('ttsStatusText');
-        if (statusEl && !kokoroReady) statusEl.textContent = 'Loading HD voice...';
+        if (statusEl) {
+          statusEl.textContent = segIsHi ? `Hindi ${i + 1}/${segs.length}…` : `Generating ${i + 1}/${segs.length}…`;
+        }
         try {
-          const blob = await synthesizeWithKokoro(segs[i].text, kVoice, baseRate);
+          const blob = await synthesizeWithKokoro(segText, kVoice, baseRate, segIsHi ? 'hi' : 'en');
           if (mySession !== ttsSessionId) return;
+          if (statusEl) statusEl.textContent = segIsHi ? `Hindi ${i + 1}/${segs.length}` : `Reading ${i + 1}/${segs.length}`;
+          if (activeAudioUrl) { try { URL.revokeObjectURL(activeAudioUrl); } catch (e) {} }
           activeAudioUrl = URL.createObjectURL(blob);
-          const audio = new Audio(activeAudioUrl);
-          if (/[\u0900-\u097F]/.test(segs[i].text || '')) audio.playbackRate = baseRate;
-          activeAudioEl = audio;
-          audio.onended = () => {
+          player.src = activeAudioUrl;
+          player.playbackRate = segIsHi ? baseRate : 1.0;
+          activeAudioEl = player;
+          player.onended = () => {
             if (mySession !== ttsSessionId) return;
-            try { URL.revokeObjectURL(activeAudioUrl); } catch (e) {}
-            activeAudioUrl = null;
-            const gap = segs[i].role === 'title' ? pauseMs + 140 : pauseMs;
+            const gap = segs[i].role === 'title' ? pauseMs + 160 : pauseMs;
             ttsPauseTimer = setTimeout(() => playKokoroSeq(i + 1), gap);
           };
-          audio.onerror = () => {
+          player.onerror = () => {
             if (mySession !== ttsSessionId) return;
             speaking = false; ttsActiveIdx = -1; renderToday();
+            showToast('Audio playback error. Try pressing Read Aloud again.');
           };
-          await audio.play();
+          await player.play();
         } catch (err) {
           if (mySession !== ttsSessionId) return;
           speaking = false; ttsActiveIdx = -1; renderToday();
-          showToast('Neural voice unavailable — switch to System Browser in Settings.');
+          showToast('Voice error: ' + (err && err.message ? err.message : 'unavailable'));
         }
       };
       playKokoroSeq(0);
@@ -2353,7 +2397,7 @@ body.ruler-on .ruler-band { display: block; }
         if (hlEsc && e.includes(hlEsc)) e = e.replace(hlEsc, `<span class="quote-hl">${hlEsc}</span>`);
         return wrapSeg(e);
       }).join(' ');
-      bodyHtml += `<blockquote class="card-quote">${qHtml}</blockquote>`;
+      bodyHtml += `<blockquote class="card-quote ${isIndicText(card.body) ? 'is-indic' : ''}">${qHtml}</blockquote>`;
     } else if (card.type === 'cloze') {
       const clozeParts = splitSentences(card.clozeTemplate);
       let cBlankIdx = 0;
@@ -2539,8 +2583,16 @@ body.ruler-on .ruler-band { display: block; }
           }).join('')}
         </div>
       </div>`;
-    if ((state.settings.ttsEngine || 'kokoro') === 'kokoro') populateKokoroVoiceSelects();
-    else populateVoiceSelects();
+    const cardHasHindi = isIndicText((card.title || '') + ' ' + (card.body || '') + ' ' + (card.clozeTemplate || ''));
+    if ((state.settings.ttsEngine || 'kokoro') === 'kokoro') {
+      populateKokoroVoiceSelects();
+      if (cardHasHindi) {
+        const ivs = document.getElementById('inspVoiceSel');
+        if (ivs) {
+          ivs.innerHTML = `<option value="hi_mms" selected>Hindi · MMS-TTS (${hindiReady ? 'Ready Offline ✓' : 'Tap ▶ to load'})</option>` + ivs.innerHTML;
+        }
+      }
+    } else populateVoiceSelects();
     document.getElementById('inspVoiceSel').addEventListener('change', e => {
       if ((state.settings.ttsEngine || 'kokoro') === 'kokoro') {
         state.settings.kokoroVoice = e.target.value;
@@ -2554,14 +2606,22 @@ body.ruler-on .ruler-band { display: block; }
     });
     document.getElementById('btnInspPreview').addEventListener('click', async () => {
       stopSpeech();
-      const sample = 'Reading becomes effortless when ideas arrive one clear card at a time.';
+      const pickedVal = document.getElementById('inspVoiceSel')?.value || '';
+      const useHi = pickedVal === 'hi_mms' || cardHasHindi;
+      const sample = useHi
+        ? 'नमस्ते। हर स्पष्ट विचार को समझने के लिए थोड़ा समय दें।'
+        : 'Reading becomes effortless when ideas arrive one clear card at a time.';
       if ((state.settings.ttsEngine || 'kokoro') === 'kokoro') {
         try {
-          showToast('Synthesizing neural preview...');
-          const blob = await synthesizeWithKokoro(sample, state.settings.kokoroVoice || 'af_heart', Number(state.settings.ttsRate) || 0.95);
+          const player = unlockSafariAudio();
+          showToast(useHi ? 'Generating Hindi preview…' : 'Synthesizing neural preview…');
+          const blob = await synthesizeWithKokoro(sample, state.settings.kokoroVoice || 'af_heart', Number(state.settings.ttsRate) || 0.95, useHi ? 'hi' : 'en');
+          if (activeAudioUrl) { try { URL.revokeObjectURL(activeAudioUrl); } catch (e) {} }
           activeAudioUrl = URL.createObjectURL(blob);
-          activeAudioEl = new Audio(activeAudioUrl);
-          activeAudioEl.play();
+          player.src = activeAudioUrl;
+          player.playbackRate = useHi ? (Number(state.settings.ttsRate) || 0.95) : 1.0;
+          activeAudioEl = player;
+          await player.play();
         } catch (err) {
           showToast('Preview failed: ' + err.message);
         }
@@ -2699,63 +2759,110 @@ body.ruler-on .ruler-band { display: block; }
     if (/https?:\/\/|www\./i.test(t) && t.length < 280) return true;
     // Drop chapters/lines packed with TOC page numbers or dots
     if ((t.match(/\.{4,}/g) || []).length >= 2) return true;
+    // Strict OCR garbage detector (rejects barcode/index/scan gibberish like "वां॥16: ७।।35370५९३/ 8॥985")
+    const nonSpace = t.replace(/\s+/g, '');
+    if (nonSpace.length >= 20) {
+      const letters = (nonSpace.match(/[A-Za-z\u0904-\u0939\u0958-\u0961]/g) || []).length;
+      const digits = (nonSpace.match(/[0-9\u0966-\u096F]/g) || []).length;
+      const junkSymbols = (nonSpace.match(/[\|\[\]{}\/\\€%#@~^*_+<>॥]/g) || []).length;
+      if (letters / nonSpace.length < 0.58) return true;
+      if (digits / nonSpace.length > 0.14) return true;
+      if (junkSymbols / nonSpace.length > 0.08) return true;
+      if (/[0-9\u0966-\u096F]{5,}/.test(nonSpace)) return true;
+    }
     return false;
+  }
+
+  const HINDI_STOPWORDS = new Set([
+    'है','हैं','था','थी','थे','का','की','के','को','में','से','पर','ने','और','या','यह','वह','जो','कि','तो','ही','भी',
+    'नहीं','हो','होता','होती','होते','कर','करता','करती','करते','किया','जा','जाता','जाती','जाते','गया','गयी','गये',
+    'हुआ','हुई','हुए','लिए','इस','उस','इन','उन','अपने','अपनी','अपना','एक','दो','बहुत','सभी','कुछ','जब','तब','जैसे',
+    'क्योंकि','लेकिन','परन्तु','किन्तु','तथा','एवं','अतः','इसलिए','करना','होना','सकता','सकती','सकते','वही','उसी','उसे',
+    'इसे','रहा','रही','रहे','चुके','चुका','चुकी','किसी','कोई','सब','हम','आप','वे','मैं','तुम','उसका','उसकी','उसके'
+  ]);
+
+  function pickClozeWord(text) {
+    const tokens = String(text || '').split(/\s+/);
+    let best = '';
+    for (const raw of tokens) {
+      const clean = raw.replace(/^[("'“‘\[\s]+|[)"'”’\].,;:!?।॥—–-]+$/g, '');
+      if (!clean || clean.length < 4) continue;
+      if (/^[A-Za-z]+$/.test(clean)) {
+        if (clean.length >= 6 && clean.length > best.length) best = clean;
+      } else if (isIndicText(clean)) {
+        if (!HINDI_STOPWORDS.has(clean) && clean.length >= 5 && clean.length > best.length) best = clean;
+      }
+    }
+    return best;
   }
 
   function chunkTextIntoCards(bookId, rawText, maxChars) {
     const skipBoiler = document.getElementById('chkSkipBoilerplate')?.checked !== false;
     const clean = rawText.replace(/\r/g, '').trim();
-    let paras = clean.split(/\n{2,}/).map(p => p.replace(/\s+/g, ' ').trim()).filter(p => p.length > 45);
+    let paras = clean.split(/\n{2,}/).map(p => p.replace(/\s+/g, ' ').trim()).filter(p => p.length > 50);
     if (skipBoiler) {
       paras = paras.filter(p => !isBoilerplateParagraph(p));
     }
+
+    // Build cards strictly from COMPLETE SENTENCES (supports both English .!? and Hindi । ॥)
+    const allSentences = [];
+    paras.forEach(p => {
+      const sents = p.match(/[^.!?।॥]+[.!?।॥]+(?:\s|$)|[^.!?।॥]+$/g) || [];
+      sents.forEach(st => {
+        const t = st.trim();
+        // Require real sentence ending punctuation when skipping boilerplate, and discard fragments
+        if (t.length < 35) return;
+        if (skipBoiler && isBoilerplateParagraph(t)) return;
+        allSentences.push(t);
+      });
+    });
+
     const chunks = [];
     let buf = '';
-    paras.forEach(p => {
-      if ((buf + ' ' + p).trim().length <= maxChars) {
-        buf = (buf ? buf + ' ' : '') + p;
+    let sentCount = 0;
+    allSentences.forEach(st => {
+      const candidate = (buf ? buf + ' ' : '') + st;
+      if (buf && (candidate.length > maxChars || sentCount >= 4)) {
+        chunks.push(buf.trim());
+        buf = st;
+        sentCount = 1;
       } else {
-        if (buf) chunks.push(buf);
-        if (p.length > maxChars * 1.4) {
-          const sentences = p.match(/[^.!?]+[.!?]+/g) || [p];
-          let sbuf = '';
-          sentences.forEach(s => {
-            if ((sbuf + ' ' + s).trim().length <= maxChars) sbuf = (sbuf ? sbuf + ' ' : '') + s.trim();
-            else { if (sbuf) chunks.push(sbuf); sbuf = s.trim(); }
-          });
-          buf = sbuf;
-        } else {
-          buf = p;
-        }
+        buf = candidate;
+        sentCount++;
       }
     });
-    if (buf) chunks.push(buf);
+    if (buf.trim().length >= 55) chunks.push(buf.trim());
 
     const limited = chunks.slice(0, 35);
     return limited.map((chunk, i) => {
-      const words = chunk.split(' ');
-      const firstSentence = (chunk.match(/^[^.!?]+[.!?]/) || [words.slice(0, 10).join(' ')])[0];
-      const title = firstSentence.split(' ').slice(0, 8).join(' ').replace(/[,:;—–]+$/, '');
-      if (i % 4 === 2 && words.length >= 12) {
-        const pick = words.find(w => w.length >= 7 && /^[A-Za-z]+$/.test(w)) || words[Math.floor(words.length / 2)];
-        const tpl = chunk.replace(pick, '[[' + pick + ']]');
-        return {
-          id: 'c-' + Date.now() + '-' + i, bookId, type: 'cloze', chapter: 'Section ' + (i + 1),
-          title: 'Active recall · Section ' + (i + 1), clozeTemplate: tpl,
-          context: chunk, note: '', stashes: [], reps: 0, interval: 0, ease: 2.5, due: Date.now()
-        };
+      const isHi = isIndicText(chunk);
+      const firstSentence = (chunk.match(/^[^.!?।॥]+[.!?।॥]?/) || [chunk])[0].trim();
+      const shortTitle = firstSentence.length <= 58
+        ? firstSentence.replace(/[.!?।॥,:;—–]+$/, '')
+        : firstSentence.split(/[,:;—–]/)[0].slice(0, 54).replace(/\s+\S*$/, '').trim() + '…';
+
+      if (i % 4 === 2) {
+        const pick = pickClozeWord(chunk);
+        if (pick) {
+          const tpl = chunk.replace(pick, '[[' + pick + ']]');
+          return {
+            id: 'c-' + Date.now() + '-' + i, bookId, type: 'cloze', chapter: (isHi ? 'विचार ' : 'Idea ') + (i + 1),
+            title: isHi ? 'सही शब्द पहचानें' : 'Active Recall', clozeTemplate: tpl,
+            context: chunk, note: '', stashes: [], reps: 0, interval: 0, ease: 2.5, due: Date.now()
+          };
+        }
       }
       if (i % 4 === 1) {
         return {
-          id: 'c-' + Date.now() + '-' + i, bookId, type: 'quote', chapter: 'Section ' + (i + 1),
-          title: title || 'Highlight ' + (i + 1), body: chunk,
+          id: 'c-' + Date.now() + '-' + i, bookId, type: 'quote', chapter: (isHi ? 'विचार ' : 'Idea ') + (i + 1),
+          title: shortTitle || (isHi ? 'मुख्य उद्धरण' : 'Highlight'), body: chunk,
           highlight: firstSentence.length < chunk.length ? firstSentence : '',
           context: chunk, note: '', stashes: [], reps: 0, interval: 0, ease: 2.5, due: Date.now()
         };
       }
       return {
-        id: 'c-' + Date.now() + '-' + i, bookId, type: 'idea', chapter: 'Section ' + (i + 1),
-        title: title || 'Key Idea ' + (i + 1), body: chunk, bullets: [],
+        id: 'c-' + Date.now() + '-' + i, bookId, type: 'idea', chapter: (isHi ? 'विचार ' : 'Idea ') + (i + 1),
+        title: shortTitle || (isHi ? 'मुख्य विचार' : 'Key Idea'), body: chunk, bullets: [],
         context: chunk, note: '', stashes: [], reps: 0, interval: 0, ease: 2.5, due: Date.now()
       };
     });
