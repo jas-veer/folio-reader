@@ -1,4 +1,4 @@
-const CACHE_NAME = 'folio-pwa-v3';
+const CACHE_NAME = 'folio-pwa-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -23,18 +23,23 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  // Let Transformers.js / Hugging Face model weights manage their own CacheStorage
-  if (url.origin !== self.location.origin) return;
+  const isFont = (
+    url.hostname === 'fonts.googleapis.com' ||
+    url.hostname === 'fonts.gstatic.com' ||
+    (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('noto-sans-devanagari'))
+  );
+  if (url.origin !== self.location.origin && !isFont) return;
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
       return fetch(event.request).then((resp) => {
-        if (resp && resp.status === 200 && event.request.method === 'GET') {
+        if (resp && (resp.status === 200 || resp.type === 'opaque') && event.request.method === 'GET') {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
         }
         return resp;
-      }).catch(() => caches.match('./index.html'));
+      }).catch(() => url.origin === self.location.origin ? caches.match('./index.html') : undefined);
     })
   );
 });
